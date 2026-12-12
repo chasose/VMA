@@ -98,4 +98,33 @@ class HydrationRulesTest {
         assertEquals(4000, HydrationRules.stepGoal(4000, 1))
         assertEquals(4000, HydrationRules.stepGoal(3750, 3))
     }
+
+    @Test
+    fun isValidAmount() {
+        assertTrue(HydrationRules.isValidAmount(50))
+        assertTrue(HydrationRules.isValidAmount(330))
+        assertTrue(HydrationRules.isValidAmount(1000))
+        assertFalse(HydrationRules.isValidAmount(0))
+        assertFalse(HydrationRules.isValidAmount(49))
+        assertFalse(HydrationRules.isValidAmount(1001))
+        assertFalse(HydrationRules.isValidAmount(-250))
+        assertEquals(50, HydrationRules.MIN_AMOUNT_ML)
+        assertEquals(1000, HydrationRules.MAX_AMOUNT_ML)
+    }
+
+    @Test
+    fun parseCustomAmount() {
+        assertEquals(330, HydrationRules.parseCustomAmount("330"))
+        assertEquals(50, HydrationRules.parseCustomAmount(" 50 "))
+        assertEquals(330, HydrationRules.parseCustomAmount("0330"))
+        assertEquals(1000, HydrationRules.parseCustomAmount("1 000"))
+        assertEquals(null, HydrationRules.parseCustomAmount(""))
+        assertEquals(null, HydrationRules.parseCustomAmount("49"))
+        assertEquals(null, HydrationRules.parseCustomAmount("1001"))
+        assertEquals(null, HydrationRules.parseCustomAmount("abc"))
+        assertEquals(null, HydrationRules.parseCustomAmount("3,5"))
+        assertEquals(null, HydrationRules.parseCustomAmount("-100"))
+        assertEquals(null, HydrationRules.parseCustomAmount("99999999999"))
+        assertEquals(null, HydrationRules.parseCustomAmount("٣٣٠"))
+    }
 }

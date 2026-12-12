@@ -13,7 +13,7 @@ class DrinkRepository(private val dao: DrinkEntryDao, private val clock: Clock) 
             .map { entries -> entries.map { Drink(it.amountMl, it.createdAt) } }
 
     suspend fun add(amountMl: Int) {
-        require(amountMl in HydrationRules.AMOUNTS_ML) { "Neplatné množstvo: $amountMl" }
+        require(HydrationRules.isValidAmount(amountMl)) { "Neplatné množstvo: $amountMl" }
         dao.insert(DrinkEntry(amountMl = amountMl, createdAt = clock.millis()))
     }
 

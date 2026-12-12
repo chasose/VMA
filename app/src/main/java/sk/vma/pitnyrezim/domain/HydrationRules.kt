@@ -9,6 +9,17 @@ object HydrationRules {
     const val MAX_GOAL_ML = 4000
     const val GOAL_STEP_ML = 250
     val AMOUNTS_ML: List<Int> = listOf(250, 500)
+    const val MIN_AMOUNT_ML = 50
+    const val MAX_AMOUNT_ML = 1000
+
+    fun isValidAmount(amountMl: Int): Boolean = amountMl in MIN_AMOUNT_ML..MAX_AMOUNT_ML
+
+    fun parseCustomAmount(text: String): Int? {
+        val compact = text.filterNot { it.isWhitespace() }
+        if (compact.isEmpty() || !compact.all { it in '0'..'9' }) return null
+        val value = compact.toIntOrNull() ?: return null
+        return if (isValidAmount(value)) value else null
+    }
 
     fun dayStartMillis(day: LocalDate, zone: ZoneId): Long =
         day.atStartOfDay(zone).toInstant().toEpochMilli()

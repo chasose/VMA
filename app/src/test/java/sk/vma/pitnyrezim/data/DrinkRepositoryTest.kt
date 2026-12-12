@@ -53,7 +53,7 @@ class DrinkRepositoryTest {
 
     @Test
     fun addRejectsOtherAmounts() = runBlocking {
-        for (bad in listOf(0, 100, 251, 750, -250)) {
+        for (bad in listOf(0, 49, 1001, -250)) {
             try {
                 repo.add(bad)
                 fail("expected IllegalArgumentException for $bad")
@@ -61,6 +61,8 @@ class DrinkRepositoryTest {
             }
         }
         assertEquals(0, repo.totalFor(today))
+        for (good in listOf(50, 330, 1000)) repo.add(good)
+        assertEquals(1380, repo.totalFor(today))
     }
 
     @Test

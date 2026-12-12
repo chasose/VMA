@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -142,5 +144,74 @@ class TodayScreenTest {
         awaitText("Denný cieľ splnený")
         rule.onNodeWithText("z 1 500 ml (116 %)").assertExists()
         assertEquals(0, haptics.goalReachedCount)
+    }
+
+    private fun dialogTitle() = androidx.compose.ui.test.hasText("Iné množstvo") and
+        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())
+
+    @Test
+    fun customAmountDialogOpens() {
+        show()
+        rule.onNodeWithText("Iné množstvo").performClick()
+        rule.onNode(dialogTitle()).assertExists()
+        rule.onNodeWithTag("custom_amount_field").assertExists()
+        rule.onNodeWithText("Množstvo v ml").assertExists()
+        rule.onNodeWithText("Pridať").assertExists()
+        rule.onNodeWithText("Zrušiť").assertExists()
+    }
+
+    @Test
+    fun customAmountAdds() {
+        seed(250, 500)
+        show()
+        awaitText("750 ml")
+        rule.onNodeWithText("Iné množstvo").performClick()
+        rule.onNodeWithTag("custom_amount_field").performTextInput("330")
+        rule.onNodeWithText("Pridať").assertIsEnabled()
+        rule.onNodeWithText("Pridať").performClick()
+        awaitText("1 080 ml")
+        rule.onNodeWithText("z 2 000 ml (54 %)").assertExists()
+        rule.onNode(dialogTitle()).assertDoesNotExist()
+    }
+
+    @Test
+    fun customAmountInvalidDisablesAdd() {
+        show()
+        rule.onNodeWithText("Iné množstvo").performClick()
+        val warning = "Zadaj číslo od 50 do 1 000."
+        rule.onNodeWithText(warning).assertDoesNotExist()
+        rule.onNodeWithText("Pridať").assertIsNotEnabled()
+        for (bad in listOf("49", "1001", "abc")) {
+            rule.onNodeWithTag("custom_amount_field").performTextReplacement(bad)
+            rule.onNodeWithText(warning).assertExists()
+            rule.onNodeWithText("Pridať").assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun customAmountCancelAddsNothing() {
+        show()
+        rule.onNodeWithText("Iné množstvo").performClick()
+        rule.onNodeWithTag("custom_amount_field").performTextInput("330")
+        rule.onNodeWithText("Zrušiť").performClick()
+        rule.onNode(dialogTitle()).assertDoesNotExist()
+        rule.onNodeWithText("0 ml").assertExists()
+        assertEquals(0, runBlocking { container.drinkRepository.totalFor(java.time.LocalDate.now(container.clock)) })
+    }
+
+    @Test
+    fun customAmountReachesGoalAndUndo() {
+        seed(500, 500, 500, 300)
+        show()
+        awaitText("1 800 ml")
+        rule.onNodeWithText("Iné množstvo").performClick()
+        rule.onNodeWithTag("custom_amount_field").performTextInput("200")
+        clickAndAwaitJobs("Pridať")
+        awaitText("Denný cieľ splnený")
+        assertEquals(1, haptics.goalReachedCount)
+        rule.onNodeWithText("2 000 ml").assertExists()
+        rule.onNodeWithText("Vrátiť posledný").performClick()
+        awaitText("1 800 ml")
+        rule.onNodeWithText("Denný cieľ splnený").assertDoesNotExist()
     }
 }

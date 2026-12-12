@@ -10,6 +10,11 @@
     <!-- Dnes -->
     <string name="add_250">+250 ml</string>
     <string name="add_500">+500 ml</string>
+    <string name="custom_amount">Iné množstvo</string>
+    <string name="custom_amount_label">Množstvo v ml</string>
+    <string name="custom_amount_error">Zadaj číslo od 50 do 1 000.</string>
+    <string name="custom_amount_add">Pridať</string>
+    <string name="custom_amount_cancel">Zrušiť</string>
     <string name="undo_last">Vrátiť posledný</string>
     <string name="goal_reached">Denný cieľ splnený</string>
 
