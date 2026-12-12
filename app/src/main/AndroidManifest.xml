@@ -21,6 +21,10 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".reminder.AddWaterReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

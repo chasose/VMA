@@ -186,6 +186,13 @@ class TodayScreenTest {
             rule.onNodeWithText(warning).assertExists()
             rule.onNodeWithText("Pridať").assertIsNotEnabled()
         }
+        // platná hodnota s medzerami (V10): bez upozornenia, „Pridať“ aktívne, pridá 1 000 ml
+        rule.onNodeWithTag("custom_amount_field").performTextReplacement(" 1 000 ")
+        rule.onNodeWithText(warning).assertDoesNotExist()
+        rule.onNodeWithText("Pridať").assertIsEnabled()
+        clickAndAwaitJobs("Pridať")
+        awaitText("1 000 ml")
+        assertEquals(1000, runBlocking { container.drinkRepository.totalFor(java.time.LocalDate.now(container.clock)) })
     }
 
     @Test

@@ -17,6 +17,7 @@ import sk.vma.pitnyrezim.data.DrinkRepository
 import sk.vma.pitnyrezim.data.SettingsRepository
 import sk.vma.pitnyrezim.haptics.Haptics
 import sk.vma.pitnyrezim.haptics.VibratorHaptics
+import sk.vma.pitnyrezim.reminder.QuickAdd
 import sk.vma.pitnyrezim.reminder.ReminderNotifier
 import sk.vma.pitnyrezim.reminder.ReminderScheduler
 import java.io.File
@@ -34,6 +35,7 @@ class AppContainer(
 ) {
     val drinkRepository: DrinkRepository = DrinkRepository(database.drinkEntryDao(), clock)
     val settingsRepository: SettingsRepository = SettingsRepository(dataStore)
+    val quickAdd: QuickAdd = QuickAdd(drinkRepository, notifier)
 
     companion object {
         /** Volá sa raz, DataStore smie mať pre súbor `settings` iba jednu inštanciu (R4). */

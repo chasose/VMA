@@ -216,4 +216,20 @@ class ReminderWorkerTest {
 
         assertEquals(1, workInfos().count { it.state == WorkInfo.State.ENQUEUED })
     }
+
+    @Test
+    fun reminderHasAdd250Action() {
+        runWorker()
+
+        val notification = shadowOf(manager).getNotification(ReminderNotifier.NOTIFICATION_ID)
+        assertEquals(1, notification.actions.size)
+        val action = notification.actions[0]
+        assertEquals("+250 ml", action.title.toString())
+        val pending = action.actionIntent
+        assertEquals(true, shadowOf(pending).isBroadcastIntent)
+        assertEquals(true, pending.isImmutable)
+        val intent: Intent = shadowOf(pending).savedIntent
+        assertEquals(AddWaterReceiver::class.java.name, intent.component?.className)
+        assertEquals(AddWaterReceiver.ACTION_ADD_250, intent.action)
+    }
 }

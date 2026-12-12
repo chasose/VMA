@@ -45,14 +45,27 @@ class ReminderNotifier(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val addIntent = Intent(context, AddWaterReceiver::class.java).setAction(AddWaterReceiver.ACTION_ADD_250)
+        val addPending = PendingIntent.getBroadcast(
+            context,
+            1,
+            addIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_water_drop)
             .setContentTitle(context.getString(R.string.notification_title))
             .setContentText(Formatters.reminderText(totalMl, goalMl))
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .addAction(R.drawable.ic_add, context.getString(R.string.add_250), addPending)
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+    }
+
+    /** P13: zruší notifikáciu 1001. */
+    fun cancel() {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
     companion object {
