@@ -1,0 +1,48 @@
+package sk.vma.pitnyrezim
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import sk.vma.pitnyrezim.data.AppDatabase
+import sk.vma.pitnyrezim.data.DrinkRepository
+import sk.vma.pitnyrezim.data.SettingsRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+class AppContainer(
+    val clock: Clock,
+    val database: AppDatabase,
+    val dataStore: DataStore<Preferences>,
+) {
+    val drinkRepository: DrinkRepository = DrinkRepository(database.drinkEntryDao(), clock)
+    val settingsRepository: SettingsRepository = SettingsRepository(dataStore)
+
+    companion object {
+        /** Volá sa raz, DataStore smie mať pre súbor `settings` iba jednu inštanciu (R4). */
+        fun create(context: Context): AppContainer {
+            val app = context.applicationContext
+            return AppContainer(
+                clock = SystemZoneClock(),
+                database = Room.databaseBuilder(app, AppDatabase::class.java, "pitny_rezim.db").build(),
+                dataStore = PreferenceDataStoreFactory.create(
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                    produceFile = { app.preferencesDataStoreFile("settings") },
+                ),
+            )
+        }
+    }
+}
+
+/** Produkčné hodiny: pásmo sa berie z `ZoneId.systemDefault()` pri každom čítaní (D4). */
+class SystemZoneClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+    override fun instant(): Instant = Instant.now()
+}
