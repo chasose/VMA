@@ -377,6 +377,7 @@ Ručnú kontrolu robí človek po kroku 7. Agenti body nezaškrtávajú, v repor
 
 - Robolectric overí, že notifikácia vznikla so správnym textom, ale nie to, kedy ju skutočný Android doručí. Režim šetrenia batérie ju môže posunúť (pozri SPEC, 15 minút).
 - Test overí, že sa zavolala vibrácia, nie že telefón naozaj zavibroval.
+- Testy bežia v rovnakom časovom pásme, ako má tento počítač (`Europe/Bratislava`). Kód, ktorý by omylom čítal pásmo systému namiesto pásma z hodín, by preto neodhalili. Ani prepojenie produkčných hodín v `AppContainer.create` nemá vlastný test, testy používajú hodiny z `TestApp`.
 - Plánovanie pri štarte appky (P4) automatický test nepokrýva, lebo `TestApp` ho vypína. Overuje ho ručná kontrola 9.3, druhý bod.
 - Niektorí výrobcovia (Xiaomi, Huawei) obmedzujú úlohy na pozadí viac ako čistý Android.
 
