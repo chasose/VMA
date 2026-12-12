@@ -69,14 +69,14 @@ class HistoryViewModelTest {
         clock.setLocal(LocalDateTime.of(2026, 12, 12, 23, 59, 30))
         runBlocking { container.drinkRepository.add(500) }
         val vm = HistoryViewModel(container.drinkRepository, container.settingsRepository, clock).also { created += it }
-        backgroundScope.launch { vm.days.collect { } }
-        awaitUntil { vm.days.value.first().day == LocalDate.of(2026, 12, 12) && vm.days.value.first().totalMl == 500 }
+        backgroundScope.launch { vm.state.collect { } }
+        awaitUntil { vm.state.value.days.first().day == LocalDate.of(2026, 12, 12) && vm.state.value.days.first().totalMl == 500 }
 
         clock.advanceMillis(60_000)
         testScheduler.advanceTimeBy(60_001)
-        awaitUntil { vm.days.value.first().day == LocalDate.of(2026, 12, 13) }
+        awaitUntil { vm.state.value.days.first().day == LocalDate.of(2026, 12, 13) }
 
-        val days = vm.days.value
+        val days = vm.state.value.days
         assertEquals(7, days.size)
         assertEquals(LocalDate.of(2026, 12, 13), days[0].day)
         assertEquals(0, days[0].totalMl)

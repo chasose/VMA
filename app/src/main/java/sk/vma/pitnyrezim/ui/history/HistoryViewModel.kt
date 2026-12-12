@@ -19,6 +19,8 @@ import sk.vma.pitnyrezim.ui.currentDateFlow
 import java.time.Clock
 import java.time.LocalDate
 
+data class HistoryUiState(val days: List<DaySummary>, val goalMl: Int)
+
 class HistoryViewModel(
     private val drinks: DrinkRepository,
     private val settings: SettingsRepository,
@@ -26,7 +28,7 @@ class HistoryViewModel(
 ) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val days: StateFlow<List<DaySummary>> = combine(
+    val state: StateFlow<HistoryUiState> = combine(
         currentDateFlow(clock).flatMapLatest { today -> drinks.observeFrom(today.minusDays(6)).map { today to it } },
         settings.dailyGoalMl,
     ) { (today, list), goal -> build(today, list, goal) }
@@ -36,6 +38,6 @@ class HistoryViewModel(
             build(clock.instant().atZone(clock.zone).toLocalDate(), emptyList(), HydrationRules.DEFAULT_GOAL_ML),
         )
 
-    private fun build(today: LocalDate, list: List<Drink>, goal: Int): List<DaySummary> =
-        HistoryBuilder.lastSevenDays(list, today, clock.zone, goal)
+    private fun build(today: LocalDate, list: List<Drink>, goal: Int): HistoryUiState =
+        HistoryUiState(HistoryBuilder.lastSevenDays(list, today, clock.zone, goal), goal)
 }

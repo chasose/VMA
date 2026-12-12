@@ -50,4 +50,23 @@ class FormattersTest {
         assertEquals("Dnes zatiaľ 1 500 z 2 000 ml.", Formatters.reminderText(1500, 2000))
         assertEquals("Dnes zatiaľ 250 z 2 000 ml.", Formatters.reminderText(250, 2000))
     }
+
+    @Test
+    fun shortDayName() {
+        assertEquals("Po", Formatters.shortDayName(LocalDate.of(2026, 12, 7)))
+        assertEquals("Ut", Formatters.shortDayName(LocalDate.of(2026, 12, 8)))
+        assertEquals("St", Formatters.shortDayName(LocalDate.of(2026, 12, 9)))
+        assertEquals("Št", Formatters.shortDayName(LocalDate.of(2026, 12, 10)))
+        assertEquals("Pi", Formatters.shortDayName(LocalDate.of(2026, 12, 4)))
+        assertEquals("So", Formatters.shortDayName(LocalDate.of(2026, 12, 12)))
+        assertEquals("Ne", Formatters.shortDayName(LocalDate.of(2026, 12, 6)))
+    }
+
+    @Test
+    fun chartDescription() {
+        assertEquals("Dnes: 750 ml", Formatters.chartDescription(today, today, 750, false))
+        assertEquals("Ne 6. 12.: 2 000 ml, splnené", Formatters.chartDescription(LocalDate.of(2026, 12, 6), today, 2000, true))
+        assertEquals("Včera: 0 ml", Formatters.chartDescription(today.minusDays(1), today, 0, false))
+        assertEquals("Dnes: 1 500 ml, splnené", Formatters.chartDescription(today, today, 1500, true))
+    }
 }

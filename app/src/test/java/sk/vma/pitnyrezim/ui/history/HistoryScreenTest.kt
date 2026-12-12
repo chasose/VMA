@@ -1,6 +1,12 @@
 package sk.vma.pitnyrezim.ui.history
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
@@ -124,5 +130,68 @@ class HistoryScreenTest {
         awaitText("Splnené")
         runBlocking { container.settingsRepository.setDailyGoalMl(2000) }
         awaitNoText("Splnené")
+    }
+
+    private fun days() = rule.onAllNodesWithTag("chart_day")
+    private val chartLabels = listOf("Ne 6. 12.", "Po 7. 12.", "Ut 8. 12.", "St 9. 12.", "Št 10. 12.", "Včera", "Dnes")
+
+    @Test
+    fun chartHasSevenBarsOldestFirst() {
+        seedWeek()
+        show()
+        awaitText("1 750 ml")
+        days().assertCountEquals(7)
+        val totals = listOf("1 750 ml", "1 500 ml", "1 250 ml", "1 000 ml", "750 ml", "500 ml", "250 ml")
+        val xs = days().fetchSemanticsNodes().map { it.boundsInRoot.left }
+        assertEquals(xs.sorted(), xs)
+        assertEquals(7, xs.toSet().size)
+        chartLabels.forEachIndexed { i, label ->
+            days()[i].assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("$label: ${totals[i]}")))
+        }
+        // Skratky dní pod stĺpcami, zľava doprava.
+        val abbreviations = listOf("Ne", "Po", "Ut", "St", "Št", "Pi", "So")
+        val chartBottom = rule.onNodeWithTag("history_chart").fetchSemanticsNode().boundsInRoot.bottom
+        val dayNodes = rule.onAllNodes(hasText("Ne") or hasText("Po") or hasText("Ut") or hasText("St") or
+            hasText("Št") or hasText("Pi") or hasText("So")).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.top >= chartBottom - 0.5f && it.boundsInRoot.bottom <= chartBottom + 100f }
+            .sortedBy { it.boundsInRoot.left }
+        assertEquals(abbreviations, dayNodes.map { it.config[SemanticsProperties.Text].single().text })
+    }
+
+    @Test
+    fun chartBarHeightsFollowTotals() {
+        addAt(LocalDateTime.of(2026, 12, 11, 9, 30), 500, 500, 500, 500, 500, 500)
+        addAt(LocalDateTime.of(2026, 12, 10, 9, 30), 500, 500, 500)
+        clock.setLocal(LocalDateTime.of(2026, 12, 12, 9, 30))
+        show()
+        awaitText("3 000 ml")
+        val density = rule.density.density
+        fun dp(px: Float) = px / density
+        rule.onNodeWithTag("history_chart").assertHeightIsEqualTo(160.dp)
+        val plot = rule.onNodeWithTag("history_chart").fetchSemanticsNode().boundsInRoot
+        val bars = rule.onAllNodesWithTag("chart_bar").fetchSemanticsNodes()
+        assertEquals(7, bars.size)
+        // Najstarší vľavo: 6. 12. ... 10. 12. (1 500 ml, index 4), 11. 12. (3 000 ml, index 5), dnes (0 ml, index 6).
+        assertEquals(160f, dp(bars[5].size.height.toFloat()), 1f)
+        assertEquals(80f, dp(bars[4].size.height.toFloat()), 1f)
+        assertEquals(0f, dp(bars[6].size.height.toFloat()), 1f)
+        val line = rule.onNodeWithTag("chart_goal_line").fetchSemanticsNode().boundsInRoot
+        assertEquals(53.3f, dp(line.top - plot.top), 1f)
+        assertEquals(2f, dp(line.height), 0.5f)
+    }
+
+    @Test
+    fun chartDescriptionsMarkGoalMet() {
+        seedWeek()
+        runBlocking { container.settingsRepository.setDailyGoalMl(1500) }
+        show()
+        awaitText("1 750 ml")
+        fun descriptions() = days().fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        rule.waitUntil(10_000) { descriptions().count { it.endsWith(", splnené") } == 2 }
+        // Najstarší dni vľavo (1 750 a 1 500 ml) sú splnené.
+        assertEquals(listOf(true, true, false, false, false, false, false), descriptions().map { it.endsWith(", splnené") })
+        runBlocking { container.settingsRepository.setDailyGoalMl(1000) }
+        rule.waitUntil(10_000) { descriptions().count { it.endsWith(", splnené") } == 4 }
+        assertEquals(listOf(true, true, true, true, false, false, false), descriptions().map { it.endsWith(", splnené") })
     }
 }

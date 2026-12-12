@@ -24,6 +24,11 @@ object Formatters {
     fun reminderText(totalMl: Int, goalMl: Int): String =
         "Dnes zatiaľ ${number(totalMl)} z ${ml(goalMl)}."
 
+    fun shortDayName(day: LocalDate): String = shortDay(day.dayOfWeek)
+
+    fun chartDescription(day: LocalDate, today: LocalDate, totalMl: Int, goalMet: Boolean): String =
+        "${dayLabel(day, today)}: ${ml(totalMl)}" + if (goalMet) ", splnené" else ""
+
     private fun shortDay(d: DayOfWeek): String = when (d) {
         DayOfWeek.MONDAY -> "Po"
         DayOfWeek.TUESDAY -> "Ut"

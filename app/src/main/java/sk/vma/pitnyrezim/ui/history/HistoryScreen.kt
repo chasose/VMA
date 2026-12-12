@@ -23,13 +23,15 @@ import sk.vma.pitnyrezim.domain.Formatters
 
 @Composable
 fun HistoryScreen(viewModel: HistoryViewModel) {
-    val days by viewModel.days.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val days = state.days
     // Najnovší deň je prvý a je to dnešok (H1).
     val today = days.firstOrNull()?.day
     Column(
         modifier = Modifier.fillMaxSize().testTag("screen_history").verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        WeekChart(days, state.goalMl)
         days.forEach { summary ->
             Row(
                 modifier = Modifier.fillMaxWidth().testTag("history_row"),
