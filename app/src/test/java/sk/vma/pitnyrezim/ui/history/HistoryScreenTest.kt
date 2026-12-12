@@ -194,4 +194,46 @@ class HistoryScreenTest {
         rule.waitUntil(10_000) { descriptions().count { it.endsWith(", splnené") } == 4 }
         assertEquals(listOf(true, true, true, true, false, false, false), descriptions().map { it.endsWith(", splnené") })
     }
+
+    @Test
+    fun chartColumnsFullHeightBarsAtBottom() {
+        addAt(LocalDateTime.of(2026, 12, 11, 9, 30), 500, 500, 500, 500, 500, 500)
+        addAt(LocalDateTime.of(2026, 12, 10, 9, 30), 500, 500, 500)
+        clock.setLocal(LocalDateTime.of(2026, 12, 12, 9, 30))
+        show()
+        awaitText("3 000 ml")
+        val density = rule.density.density
+        fun dp(px: Float) = px / density
+        val plot = rule.onNodeWithTag("history_chart").fetchSemanticsNode().boundsInRoot
+        val columns = days().fetchSemanticsNodes()
+        val bars = rule.onAllNodesWithTag("chart_bar").fetchSemanticsNodes()
+        assertEquals(7, columns.size)
+        assertEquals(7, bars.size)
+        columns.forEach { assertEquals(160f, dp(it.boundsInRoot.height), 1f) }
+        // Výplň s 0 dp nemá v semantike žiadne hranice, preto sa spodok kontroluje iba pri nenulovej výplni.
+        bars.filter { it.size.height > 0 }.forEach { assertEquals(0f, dp(plot.bottom - it.boundsInRoot.bottom), 1f) }
+        // Dnes (index 6) má 0 ml, ale stĺpec má aj tak plnú výšku.
+        assertEquals(0f, dp(bars[6].size.height.toFloat()), 1f)
+        assertEquals(160f, dp(columns[6].boundsInRoot.height), 1f)
+    }
+
+    @Test
+    fun goalLineFollowsGoal() {
+        addAt(LocalDateTime.of(2026, 12, 12, 9, 30), 500, 500, 500)
+        runBlocking { container.settingsRepository.setDailyGoalMl(2000) }
+        show()
+        awaitText("1 500 ml")
+        val density = rule.density.density
+        fun dp(px: Float) = px / density
+        val plot = rule.onNodeWithTag("history_chart").fetchSemanticsNode().boundsInRoot
+        fun lineTop() = dp(rule.onNodeWithTag("chart_goal_line").fetchSemanticsNode().boundsInRoot.top - plot.top)
+        fun todayBar() = dp(rule.onAllNodesWithTag("chart_bar").fetchSemanticsNodes()[6].size.height.toFloat())
+        rule.waitUntil(10_000) { kotlin.math.abs(todayBar() - 120f) <= 1f }
+        assertEquals(0f, lineTop(), 1f)
+        assertEquals(120f, todayBar(), 1f)
+        runBlocking { container.settingsRepository.setDailyGoalMl(1000) }
+        rule.waitUntil(10_000) { kotlin.math.abs(todayBar() - 160f) <= 1f }
+        assertEquals(160f, todayBar(), 1f)
+        assertEquals(53.3f, lineTop(), 1f)
+    }
 }
