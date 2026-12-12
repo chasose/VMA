@@ -71,7 +71,7 @@ Index na `createdAt`. Databáza sa volá `pitny_rezim.db`, verzia 1, bez exportu
 | `daily_goal_ml` | Int | 2000 |
 | `reminders_enabled` | Boolean | true |
 
-Ak je súbor `settings` poškodený, DataStore ho nahradí predvolenými hodnotami (`ReplaceFileCorruptionHandler { emptyPreferences() }`). Appka tak nikdy nepadá pri štarte kvôli nastaveniam. DataStore vytvára iba `AppContainer.settingsDataStore`, produkcia aj `TestApp`.
+Ak je súbor `settings` poškodený, DataStore ho nahradí predvolenými hodnotami (`ReplaceFileCorruptionHandler { emptyPreferences() }`). Poškodený súbor tak appku pri štarte nezhodí. Iné hodnoty, než aké povoľuje C1, do súboru nezapíše nikto okrem appky, preto sa pri čítaní nekontrolujú. DataStore vytvára iba `AppContainer.settingsDataStore`, produkcia aj `TestApp`.
 
 ## 5. Pravidlá
 
@@ -378,13 +378,14 @@ Riadky s pomlčkou sú pravidlá bez vlastného kritéria v SPEC, ktoré treba o
 
 Emulátor Pixel s API 36 alebo novším (vytvorí sa v Android Studiu cez Device Manager), appka sa nainštaluje cez `./gradlew installDebug`.
 
-Ručnú kontrolu robí človek po kroku 7. Agenti body nezaškrtávajú, v reporte ich uvedú ako čakajúce na človeka. Poradie je dôležité, pripomienky sa kontrolujú skôr, ako je cieľ splnený.
+Ručnú kontrolu robí človek po kroku 7 (a znova po kroku 8 pre posledný bod). Agenti body nezaškrtávajú, v reporte ich uvedú ako čakajúce na človeka. Poradie je dôležité, pripomienky sa kontrolujú skôr, ako je cieľ splnený.
 
 - [ ] Pred prvým spustením vypnúť v emulátore automatický čas a nastaviť 9:55. Appku nainštalovať a spustiť. Zobrazí sa dialóg povolenia notifikácií (2.3b). Povoliť.
 - [ ] Stlačiť „+250 ml“ a appku dať na pozadie. Prepínač sa nemení, pripomienku naplánoval štart appky (P4). O 10:00, najneskôr do 10:15, príde „Čas napiť sa“ s textom „Dnes zatiaľ 250 z 2 000 ml.“ (2.1a).
 - [ ] Klepnúť na notifikáciu. Otvorí sa Dnes a notifikácia zmizne (2.2a).
 - [ ] Nastaviť čas na 11:55, reštartovať emulátor a appku neotvárať. Do 12:15 podľa hodín emulátora príde ďalšia pripomienka (2.1d). Potom appku otvoriť, ostalo 250 ml (4.2a).
 - [ ] Pridať vodu po cieľ. Zobrazí sa „Denný cieľ splnený“ (1.4a). Vibráciu emulátor nevie prehrať, tú overuje automatický test cez `FakeHaptics`.
+- [ ] Odinštalovať appku, nainštalovať znova a spustiť. Keď sa zobrazí dialóg povolenia, otočiť emulátor. Dialóg sa nezdvojí. Odmietnuť a znova otočiť, nový dialóg sa neukáže (P8). Potom v systémových nastaveniach vypnúť notifikácie appky a vrátiť sa do Nastavení. Zobrazí sa upozornenie „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“ (2.3c).
 
 ### 9.4 Čo testy nedokazujú
 
@@ -424,7 +425,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 | 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Posúvanie obsahu podľa časti 7 (aj na obrazovke Dnes). Testy `HistoryScreenTest`, `HistoryViewModelTest`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps`. | Zelené (1.1d v Histórii, 3.1b, 3.1c v Histórii, 4.1a, 4.1c). | hotový |
 | 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4, P5, P10, P11). | hotový |
 | 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, `Log.w` v P11 a silnejší `ReminderWorkerTest.rerunDoesNotDuplicateChain` (9.2), prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | hotový, čaká ručná kontrola 9.3 |
-| 8 | Vylepšenia po kontrole kroku 7: P8 iba pri novom spustení aktivity, ochrana pred poškodeným súborom nastavení cez `AppContainer.settingsDataStore` (použije ho `create` aj `TestApp`), test obnovenia upozornenia P9 pri návrate. Testy `MainActivityTest.asksForPermissionOnlyOnFreshStart`, `SettingsScreenTest.warningRefreshesOnResume`, `SettingsRepositoryTest.corruptFileFallsBackToDefaults`. | Zelené (2.3b, 2.3c a riadok 4.2). | otvorený |
+| 8 | Vylepšenia po kontrole kroku 7: P8 iba pri novom spustení aktivity, ochrana pred poškodeným súborom nastavení cez `AppContainer.settingsDataStore` (použije ho `create` aj `TestApp`), test obnovenia upozornenia P9 pri návrate. Testy `MainActivityTest.asksForPermissionOnlyOnFreshStart`, `SettingsScreenTest.warningRefreshesOnResume`, `SettingsRepositoryTest.corruptFileFallsBackToDefaults`. | Zelené (2.3b, 2.3c a riadok 4.2). | hotový, čaká ručná kontrola 9.3 |
 
 ## 12. Riziká
 
