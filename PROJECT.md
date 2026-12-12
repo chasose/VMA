@@ -16,10 +16,10 @@ Pomôcť používateľovi plniť denný cieľ pitia. Merateľný výsledok: po 4
 
 | Epic | Hlavná user story | Funkcie v SPEC |
 |---|---|---|
-| Zápis pitia | Ako používateľ chcem pridať pohár jedným klepnutím, aby zápis netrval dlhšie ako samotné napitie. | 1.1 až 1.4 |
-| Pripomienky | Ako používateľ chcem, aby mi telefón cez deň pripomenul piť, aby mi pitie nevypadlo z hlavy ani pri práci. | 2.1 až 2.3 |
+| Zápis pitia | Ako používateľ chcem pridať pohár jedným klepnutím, aby zápis netrval dlhšie ako samotné napitie. | 1.1 až 1.5 |
+| Pripomienky | Ako používateľ chcem, aby mi telefón cez deň pripomenul piť, aby mi pitie nevypadlo z hlavy ani pri práci. | 2.1 až 2.4 |
 | Cieľ | Ako používateľ chcem nastaviť vlastný denný cieľ, aby zodpovedal tomu, koľko potrebujem. | 3.1 |
-| História | Ako používateľ chcem vidieť posledný týždeň, aby bolo vidieť, či sa zlepšujem. | 4.1, 4.2 |
+| História | Ako používateľ chcem vidieť posledný týždeň, aby bolo vidieť, či sa zlepšujem. | 4.1 až 4.3 |
 
 ## Kto sú moji používatelia
 
@@ -29,11 +29,11 @@ Pomôcť používateľovi plniť denný cieľ pitia. Merateľný výsledok: po 4
 
 Aplikácia s tromi obrazovkami:
 
-1. **Dnes:** koľko vody je dnes vypitej, denný cieľ a percento splnenia. Tlačidlá +250 ml a +500 ml pridajú pohár jedným klepnutím. Pri omyle sa dá posledný záznam vrátiť. Keď sa cieľ splní, telefón krátko zavibruje.
-2. **História:** posledných 7 dní a pri každom dni informácia, či bol cieľ splnený.
+1. **Dnes:** koľko vody je dnes vypitej, denný cieľ a percento splnenia. Tlačidlá +250 ml a +500 ml pridajú pohár jedným klepnutím, pre iný pohár je tlačidlo „Iné množstvo“ (50 až 1 000 ml). Pri omyle sa dá posledný záznam vrátiť. Keď sa cieľ splní, telefón krátko zavibruje.
+2. **História:** stĺpcový graf posledných 7 dní s čiarou cieľa a pod ním zoznam dní s informáciou, či bol cieľ splnený.
 3. **Nastavenia:** denný cieľ od 1 000 do 4 000 ml a zapnutie alebo vypnutie pripomienok.
 
-Cez deň chodia pripomienky (notifikácie) o 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00, ale iba vtedy, keď ešte nie je cieľ splnený.
+Cez deň chodia pripomienky (notifikácie) o 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00, ale iba vtedy, keď ešte nie je cieľ splnený. Pripomienka má tlačidlo „+250 ml“, ktoré pridá pohár bez otvorenia appky.
 
 Merateľný cieľ: zapísať pohár vody je jedno klepnutie na obrazovke, ktorá sa otvorí ako prvá.
 
@@ -41,11 +41,11 @@ Merateľný cieľ: zapísať pohár vody je jedno klepnutie na obrazovke, ktorá
 
 | Nebude | Prečo |
 |---|---|
-| Vlastné množstvo, iné nápoje (káva, čaj) | Dve tlačidlá pokryjú bežný pohár aj fľašu a appka ostane na jedno klepnutie. |
+| Iné nápoje (káva, čaj) | Appka sleduje iba vodu, výber nápoja by zápis predĺžil. |
 | Výpočet cieľa podľa váhy alebo športu | Odporúčania sa líšia, cieľ si každý nastaví sám. |
 | Účet, cloud, synchronizácia medzi zariadeniami | Dáta patria jednému človeku na jednom telefóne, server by projekt zbytočne skomplikoval. |
-| Grafy a štatistiky dlhšie ako 7 dní | Na kontrolu pitného režimu stačí posledný týždeň. |
-| Tlačidlo „+250 ml“ priamo v notifikácii, widget, hodinky | Pekné rozšírenia, ale každé je samostatná časť systému Android navyše. |
+| História, graf a štatistiky dlhšie ako 7 dní | Na kontrolu pitného režimu stačí posledný týždeň. |
+| Widget, hodinky | Pekné rozšírenia, ale každé je samostatná časť systému Android navyše. |
 | iOS | Appka je napísaná pre Android (Kotlin). |
 
 ## Funkcie telefónu, ktoré appka používa
@@ -53,7 +53,7 @@ Merateľný cieľ: zapísať pohár vody je jedno klepnutie na obrazovke, ktorá
 | Funkcia | Na čo |
 |---|---|
 | Vibrácie | Krátka vibrácia pri splnení denného cieľa. |
-| Notifikácie | Pripomienky pitia cez deň. |
+| Notifikácie | Pripomienky pitia cez deň a tlačidlo „+250 ml“ priamo v pripomienke. |
 | Úlohy na pozadí | Pripomienky chodia aj vtedy, keď appka nie je otvorená, aj po reštarte telefónu. |
 
 Internet, GPS ani fotoaparát appka nepotrebuje.

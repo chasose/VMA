@@ -1,6 +1,6 @@
 # Pitný režim
 
-Android appka, ktorá ukazuje, koľko vody je dnes vypitej, pripomína pitie cez deň a drží históriu posledných 7 dní.
+Android appka, ktorá ukazuje, koľko vody je dnes vypitej, pripomína pitie cez deň (pohár sa dá pridať priamo z pripomienky) a ukazuje graf a históriu posledných 7 dní.
 
 Projekt na predmet Vývoj mobilných aplikácií.
 
