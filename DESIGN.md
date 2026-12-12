@@ -71,6 +71,8 @@ Index na `createdAt`. Databáza sa volá `pitny_rezim.db`, verzia 1, bez exportu
 | `daily_goal_ml` | Int | 2000 |
 | `reminders_enabled` | Boolean | true |
 
+Ak je súbor `settings` poškodený, DataStore ho nahradí predvolenými hodnotami (`ReplaceFileCorruptionHandler { emptyPreferences() }`). Appka tak nikdy nepadá pri štarte kvôli nastaveniam. DataStore vytvára iba `AppContainer.settingsDataStore`, produkcia aj `TestApp`.
+
 ## 5. Pravidlá
 
 Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená kalendárny deň v časovom pásme z `Clock`.
@@ -104,7 +106,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **P5** Keď úloha dobehne: ak sú pripomienky vypnuté, neurobí nič a ďalšiu nenaplánuje. Inak notifikáciu zobrazí iba vtedy, keď dnešný súčet < cieľ a úloha beží najneskôr 60 minút po niektorom čase z P1 (napríklad 20:00 až 21:00), a potom vždy naplánuje ďalšiu. Beh odložený Androidom ďalej (napríklad z 20:00 na 0:40) nič nezobrazí, iba naplánuje ďalší čas. Cieľ sa vždy číta z nastavení.
 - **P6** Vypnutie prepínača zruší úlohu `reminder` (`cancelUniqueWork`).
 - **P7** Notifikácia má ID 1001 (nová nahradí starú), kanál `reminders` s názvom „Pripomienky pitia“ a predvolenou dôležitosťou, malú ikonu `ic_water_drop`, nadpis „Čas napiť sa“, text podľa F4, `setAutoCancel(true)` a po klepnutí otvorí `MainActivity` na obrazovke Dnes.
-- **P8** Na Androide 13+ sa pri každom spustení `MainActivity` vypýta povolenie `POST_NOTIFICATIONS`, ak ho appka nemá. Systém po dvoch odmietnutiach dialóg sám prestane ukazovať. SPEC 2.3b preto sľubuje iba otázku pri prvom spustení.
+- **P8** Na Androide 13+ sa pri každom spustení `MainActivity` vypýta povolenie `POST_NOTIFICATIONS`, ak ho appka nemá. Spustenie znamená nové vytvorenie aktivity (`savedInstanceState == null`), nie jej obnovenie po otočení telefónu, aby otočenie nevyvolalo dialóg znova. Systém po dvoch odmietnutiach dialóg sám prestane ukazovať. SPEC 2.3b preto sľubuje iba otázku pri prvom spustení.
 - **P9** Text upozornenia v Nastaveniach sa zobrazí, keď sú pripomienky zapnuté a `NotificationManagerCompat.areNotificationsEnabled()` vráti false. Kontroluje sa pri každom návrate na obrazovku (`ON_RESUME`).
 - **P10** `ReminderNotifier.show` pred zobrazením overí `areNotificationsEnabled()` a na Androide 13+ aj povolenie `POST_NOTIFICATIONS` (`ContextCompat.checkSelfPermission`). Bez nich nič nezobrazí. Vďaka tomu lint nehlási `MissingPermission`. Testy notifikácií si povolenie udelia cez `ShadowApplication.grantPermissions`.
 - **P11** Ak kontrola alebo zobrazenie notifikácie v `ReminderWorker.doWork` vyhodí výnimku, úloha zapíše varovanie do logu (`Log.w`), aj tak naplánuje ďalší čas (ak sú pripomienky zapnuté) a vráti `Result.success()`, aby sa reťazec pripomienok nezastavil.
@@ -232,7 +234,10 @@ class AppContainer(
 ) {
     val drinkRepository: DrinkRepository
     val settingsRepository: SettingsRepository
-    companion object { fun create(context: Context): AppContainer }  // produkčné hodnoty
+    companion object {
+        fun create(context: Context): AppContainer  // produkčné hodnoty
+        fun settingsDataStore(scope: CoroutineScope, produceFile: () -> File): DataStore<Preferences>  // 4.2, s ochranou pred poškodeným súborom
+    }
 }
 
 open class PitnyRezimApp : Application(), Configuration.Provider {
@@ -349,8 +354,9 @@ A = automatický test, R = ručná kontrola.
 | 2.1e | P7 | `ReminderWorkerTest.secondReminderReplacesFirst` (jedna notifikácia s ID 1001) | A |
 | 2.2a | P7 | `ReminderWorkerTest.contentIntentOpensMainActivity` (cieľ `MainActivity`, príznaky `FLAG_ACTIVITY_NEW_TASK` a `FLAG_ACTIVITY_CLEAR_TOP`, `PendingIntent` s `FLAG_IMMUTABLE`), ručne klepnutie | A, R |
 | 2.3a | P5, P6 | `SettingsScreenTest.switchOffCancelsWork`, `ReminderWorkerTest.disabledDoesNothing` | A |
-| 2.3b | P8 | Ručne na emulátore s Androidom 13+ | R |
-| 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled` | A |
+| 2.3b | P8 | `MainActivityTest.asksForPermissionOnlyOnFreshStart` (bez povolenia: nové spustenie sa spýta, obnovenie po otočení nie), ručne na emulátore s Androidom 13+ | A, R |
+| 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled`, `SettingsScreenTest.warningRefreshesOnResume` (notifikácie vypnuté v systéme počas otvorených Nastavení, po návrate do popredia sa upozornenie zobrazí, po zapnutí zmizne) | A |
+| – | 4.2 | `SettingsRepositoryTest.corruptFileFallsBackToDefaults` (súbor s nezmyselným obsahom, `settingsDataStore` vráti 2 000 ml a zapnuté pripomienky) | A |
 | 3.1a | C1 | `SettingsRepositoryTest.defaults` | A |
 | 3.1b | C1, C2 | `HydrationRulesTest.stepGoalClamps`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps` (dve klepnutia na plus pri 2 000 ml, uložené 2 500 ml) | A |
 | 3.1c | C2, V6, H2 | `TodayScreenTest.goalChangeUpdatesWithoutVibration`, `HistoryScreenTest.goalChangeUpdatesSplnene` | A |
@@ -418,6 +424,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 | 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Posúvanie obsahu podľa časti 7 (aj na obrazovke Dnes). Testy `HistoryScreenTest`, `HistoryViewModelTest`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps`. | Zelené (1.1d v Histórii, 3.1b, 3.1c v Histórii, 4.1a, 4.1c). | hotový |
 | 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4, P5, P10, P11). | hotový |
 | 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, `Log.w` v P11 a silnejší `ReminderWorkerTest.rerunDoesNotDuplicateChain` (9.2), prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | hotový, čaká ručná kontrola 9.3 |
+| 8 | Vylepšenia po kontrole kroku 7: P8 iba pri novom spustení aktivity, ochrana pred poškodeným súborom nastavení cez `AppContainer.settingsDataStore` (použije ho `create` aj `TestApp`), test obnovenia upozornenia P9 pri návrate. Testy `MainActivityTest.asksForPermissionOnlyOnFreshStart`, `SettingsScreenTest.warningRefreshesOnResume`, `SettingsRepositoryTest.corruptFileFallsBackToDefaults`. | Zelené (2.3b, 2.3c a riadok 4.2). | otvorený |
 
 ## 12. Riziká
 
