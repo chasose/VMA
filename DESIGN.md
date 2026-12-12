@@ -13,7 +13,7 @@ Android aplikácia s tromi obrazovkami (Dnes, História, Nastavenia), lokálnou 
 | D1 | Jedna aktivita (`MainActivity`) a navigácia medzi tromi obrazovkami cez spodnú lištu (Navigation Compose). Tri rovnocenné obrazovky sú v spodnej lište dostupné na jedno klepnutie. |
 | D2 | Záznamy o pití sú v Room, nastavenia (cieľ, pripomienky) v DataStore Preferences. Žiadny server, žiadne povolenie `INTERNET`. Manifest má `android:allowBackup="false"`, aby Android dáta nezálohoval do cloudu. Záznamy treba filtrovať podľa času, na to je databáza vhodnejšia ako súbor. Dve nastavenia by v databáze zbytočne potrebovali vlastnú tabuľku. |
 | D3 | Všetka logika, ktorá počíta (súčty, percentá, história, časy pripomienok, formáty textov), je v balíku `domain` bez závislosti od Androidu a od Room, aby sa dala testovať obyčajnými JUnit testami. Doména pracuje s vlastnou triedou `Drink`, repozitár na ňu prevádza entitu `DrinkEntry`. |
-| D4 | Čas sa nikde nečíta priamo zo systému. Všade sa používa `java.time.Clock` z `AppContainer`, testy ho nahradia vlastnými hodinami. |
+| D4 | Čas sa nikde nečíta priamo zo systému. Všade sa používa `java.time.Clock` z `AppContainer`, testy ho nahradia vlastnými hodinami. Produkčné hodiny pri každom čítaní berú aktuálne časové pásmo telefónu (`ZoneId.systemDefault()`), nie pásmo zapamätané pri štarte. `Clock.systemDefaultZone()` preto nestačí. |
 | D5 | Pripomienky plánuje WorkManager ako jednorazovú úlohu na najbližší čas pripomienky. Úloha po dobehnutí naplánuje ďalšiu. Presné budíky (`SCHEDULE_EXACT_ALARM`) sa nepoužívajú, lebo vyžadujú špeciálne povolenie. |
 | D6 | Závislosti sa vytvárajú ručne v `AppContainer`, bez Hiltu a Koinu. Tried je málo a knižnica na vkladanie závislostí by pridala ďalšie generovanie kódu a ďalšie verzie. |
 | D7 | Automatické testy bežia na JVM cez Robolectric, vrátane testov obrazoviek v Compose. Emulátor sa používa iba na ručnú kontrolu v časti 9.3. Agent tak vie spustiť všetky automatické testy bez emulátora. |
@@ -82,7 +82,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **V4** Ukazovateľ priebehu = súčet / cieľ, najviac 1,0.
 - **V5** Cieľ je splnený, keď súčet ≥ cieľ.
 - **V6** Vibrácia nastane iba pri pridaní vody, a to vtedy, keď súčet pred pridaním < cieľ a súčet po pridaní ≥ cieľ. Trvá 300 ms (`VibrationEffect.createOneShot(300, DEFAULT_AMPLITUDE)`). `TodayViewModel.add` vykonáva pridania postupne cez `Mutex` a súčet pred pridaním číta z databázy, takže ani rýchle dvojité klepnutie nezavibruje dvakrát.
-- **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne.
+- **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne. Rozhoduje čas, nie poradie vloženia: po zázname 500 ml o 9:00 a zázname 250 ml s časom 8:00 (hodiny v telefóne posunuté späť) sa zmaže 500 ml z 9:00.
 - **V8** Pridať sa dá iba 250 alebo 500 ml. Iná hodnota v `DrinkRepository.add` vyhodí `IllegalArgumentException`.
 - **V9** Obrazovka Dnes zisťuje aktuálny dátum každých 60 sekúnd. Keď sa dátum zmení, prepočíta súčet pre nový deň.
 
@@ -290,7 +290,7 @@ Spodná lišta má položky „Dnes“, „História“, „Nastavenia“. Pevn�
 settings.gradle.kts, build.gradle.kts, gradle.properties, .gitattributes
 gradle/libs.versions.toml, gradle/wrapper/*, gradlew, gradlew.bat
 app/build.gradle.kts
-app/src/main/AndroidManifest.xml          povolenia VIBRATE a POST_NOTIFICATIONS, bez INTERNET
+app/src/main/AndroidManifest.xml          android:name=".PitnyRezimApp", povolenia VIBRATE a POST_NOTIFICATIONS, bez INTERNET
 app/src/main/res/values/strings.xml, themes.xml
 app/src/main/res/drawable/ic_water_drop.xml, ic_history.xml, ic_settings.xml, ic_add.xml, ic_remove.xml
 app/src/main/java/sk/vma/pitnyrezim/
@@ -328,10 +328,10 @@ A = automatický test, R = ručná kontrola.
 |---|---|---|---|
 | 1.1a | V2, V3, F1, F2 | `TodayScreenTest.firstLaunchShowsZero` | A |
 | 1.1b | V2, V3 | `HydrationRulesTest.percentRoundsDown` (750, 2000 dáva 37), `TodayScreenTest.showsTodayTotal` | A |
-| 1.1c | V1 | `HydrationRulesTest.dayBoundary` (23:59 včera nie, 00:00 dnes áno) | A |
+| 1.1c | V1 | `HydrationRulesTest.dayBoundary` (23:59 včera nie, 00:00 dnes áno), `DrinkRepositoryTest.totalUsesClockZone` (záznam 12. 12. 00:00 v `Europe/Bratislava` patrí do 12. 12., záznam 11. 12. 23:59 nie) | A |
 | 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0) | A |
 | 1.2a | V2 | `TodayScreenTest.add250UpdatesTotal` | A |
-| 1.2b | V8 | `DrinkRepositoryTest.addStoresOneEntryWithClockTime`, `DrinkRepositoryTest.addRejectsOtherAmounts` | A |
+| 1.2b | V8 | `DrinkRepositoryTest.addStoresOneEntryWithClockTime` (+500 ml dáva jeden záznam 500 ml s časom z hodín), `DrinkRepositoryTest.addRejectsOtherAmounts` | A |
 | 1.2c | V3, V4 | `HydrationRulesTest.percentOver100AndProgressCapped`, `TodayScreenTest.progressFullOverGoal` | A |
 | 1.3a | V7 | `DrinkRepositoryTest.undoRemovesNewestOfDay` | A |
 | 1.3b | V7 | `TodayScreenTest.undoDisabledWithoutTodayEntries` | A |
@@ -354,7 +354,7 @@ A = automatický test, R = ručná kontrola.
 | 4.1b | H1 | `HistoryBuilderTest.emptyDayIsZero` | A |
 | 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` | A |
 | 4.2a | D2 | `DrinkRepositoryTest.dataSurvivesReopen` (súbor DB), `SettingsRepositoryTest.valuesSurviveReopen`, ručne reštart | A, R |
-| – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`) | A |
+| – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`), `DrinkRepositoryTest.undoUsesCreatedAtNotInsertOrder` (príklad z V7) | A |
 | – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
 | – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
 | – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate` | A |
@@ -404,7 +404,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 |---|---|---|---|
 | 1 | Gradle wrapper 9.6.0, `libs.versions.toml` s verziami z časti 3, modul `app`, manifest, téma, ikony (D10), `strings.xml` so všetkými textami z časti 7, `MainActivity` a `AppNavigation` s tromi prázdnymi obrazovkami, `robolectric.properties` zatiaľ iba so `sdk=36`. Test `AppNavigationTest`: appka štartuje na „Dnes“ a klepnutie na „História“ otvorí Históriu. | Zelené (`AppNavigationTest`). | otvorený |
 | 2 | Balík `domain`: `Drink`, `HydrationRules`, `Formatters`, `HistoryBuilder`, `ReminderSchedule` a testy `HydrationRulesTest`, `FormattersTest`, `HistoryBuilderTest`, `ReminderScheduleTest`. | Zelené a testy obsahujú všetky príklady z V1 až V5, `goalJustReached` z V6, C1, C2, H1 až H3, P1, P2, `shouldNotify` z P5 a F1 až F4 (doménové časti 1.1b, 1.1c, 1.2c, 1.4b, 2.1b, 3.1b, 4.1a až 4.1c). | otvorený |
-| 3 | Balík `data` (entita, DAO, databáza, oba repozitáre, prevod `DrinkEntry` na `Drink`), `android:allowBackup="false"` v manifeste (D2), `AppContainer` a `PitnyRezimApp` v rozsahu kroku 3 (časť 6), `testutil` (`MutableClock`, `TestApp`) a riadok `application=` v `robolectric.properties`. Testy `DrinkRepositoryTest`, `SettingsRepositoryTest`. | Zelené (1.2b, 1.3a, 3.1a, 4.2a a riadky V7, C3). | otvorený |
+| 3 | Balík `data` (entita, DAO, databáza, oba repozitáre, prevod `DrinkEntry` na `Drink`), `android:allowBackup="false"` v manifeste (D2), `AppContainer` a `PitnyRezimApp` v rozsahu kroku 3 (časť 6), `testutil` (`MutableClock`, `TestApp`) a riadok `application=` v `robolectric.properties`. Testy `DrinkRepositoryTest`, `SettingsRepositoryTest`. | Zelené (1.1c v `DrinkRepositoryTest`, 1.2b, 1.3a, 3.1a, 4.2a a riadky V7, C3). | otvorený |
 | 4 | Obrazovka Dnes: `TodayViewModel`, `TodayScreen` (koreň s `testTag` `screen_today`), `enableEdgeToEdge()` v `MainActivity` (časť 7), `currentDateFlow`, `Haptics`, `VibratorHaptics`, `FakeHaptics`, `haptics` v `AppContainer`, povolenie `VIBRATE`. Testy `TodayViewModelTest`, `TodayScreenTest`. | Zelené (1.1a, 1.1b, 1.1d, 1.2a, 1.2c, 1.3b, 1.4a až 1.4c, 3.1c na obrazovke Dnes). | otvorený |
 | 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Testy `HistoryScreenTest`, `SettingsScreenTest.goalButtonsLimits`. | Zelené (3.1b, 3.1c v Histórii, 4.1a, 4.1c). | otvorený |
 | 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4). | otvorený |
