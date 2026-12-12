@@ -40,4 +40,14 @@ class ReminderScheduleTest {
         assertFalse(ReminderSchedule.shouldNotify(true, 2500, 2000))
         assertFalse(ReminderSchedule.shouldNotify(false, 500, 2000))
     }
+
+    @Test
+    fun isOnTime() {
+        assertFalse(ReminderSchedule.isOnTime(dt(12, 9, 59)))
+        assertTrue(ReminderSchedule.isOnTime(dt(12, 10, 0)))
+        assertTrue(ReminderSchedule.isOnTime(dt(12, 11, 0)))
+        assertFalse(ReminderSchedule.isOnTime(dt(12, 11, 1)))
+        assertTrue(ReminderSchedule.isOnTime(dt(12, 20, 59)))
+        assertFalse(ReminderSchedule.isOnTime(dt(12, 0, 40)))
+    }
 }

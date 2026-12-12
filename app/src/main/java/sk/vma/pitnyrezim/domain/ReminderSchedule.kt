@@ -17,4 +17,10 @@ object ReminderSchedule {
 
     fun shouldNotify(enabled: Boolean, todayTotalMl: Int, goalMl: Int): Boolean =
         enabled && todayTotalMl < goalMl
+
+    /** P5: najviac 60 minút po niektorom čase z P1 (10:00 až 11:00 áno, 11:01 nie). */
+    fun isOnTime(now: LocalDateTime): Boolean = SLOTS.any { slot ->
+        val start = now.toLocalDate().atTime(slot)
+        !now.isBefore(start) && !now.isAfter(start.plusMinutes(60))
+    }
 }

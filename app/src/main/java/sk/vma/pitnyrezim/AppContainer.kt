@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,8 @@ import sk.vma.pitnyrezim.data.DrinkRepository
 import sk.vma.pitnyrezim.data.SettingsRepository
 import sk.vma.pitnyrezim.haptics.Haptics
 import sk.vma.pitnyrezim.haptics.VibratorHaptics
+import sk.vma.pitnyrezim.reminder.ReminderNotifier
+import sk.vma.pitnyrezim.reminder.ReminderScheduler
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -23,6 +26,8 @@ class AppContainer(
     val database: AppDatabase,
     val dataStore: DataStore<Preferences>,
     val haptics: Haptics,
+    val notifier: ReminderNotifier,
+    val reminderScheduler: ReminderScheduler,
 ) {
     val drinkRepository: DrinkRepository = DrinkRepository(database.drinkEntryDao(), clock)
     val settingsRepository: SettingsRepository = SettingsRepository(dataStore)
@@ -31,14 +36,17 @@ class AppContainer(
         /** Volá sa raz, DataStore smie mať pre súbor `settings` iba jednu inštanciu (R4). */
         fun create(context: Context): AppContainer {
             val app = context.applicationContext
+            val clock = SystemZoneClock()
             return AppContainer(
-                clock = SystemZoneClock(),
+                clock = clock,
                 database = Room.databaseBuilder(app, AppDatabase::class.java, "pitny_rezim.db").build(),
                 dataStore = PreferenceDataStoreFactory.create(
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     produceFile = { app.preferencesDataStoreFile("settings") },
                 ),
                 haptics = VibratorHaptics(app),
+                notifier = ReminderNotifier(app),
+                reminderScheduler = ReminderScheduler(WorkManager.getInstance(app), clock),
             )
         }
     }
