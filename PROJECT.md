@@ -1,53 +1,71 @@
-# PAM Approve
+# Pitný režim
 
-Mobilná aplikácia pre Android na schvaľovanie žiadostí o privilegovaný prístup (Privileged Access Management).
+Jednoduchá Android aplikácia, ktorá pomáha piť dosť vody počas dňa.
 
-Predmet: Vývoj mobilných aplikácií · Matej Glombík
+Predmet: Vývoj mobilných aplikácií, Matej Glombík
 
-Podrobnosti: [SPEC.md](SPEC.md) (čo appka robí) · [DESIGN.md](DESIGN.md) (ako bude postavená)
+Ďalšie dokumenty: [SPEC.md](SPEC.md) (čo appka robí), [DESIGN.md](DESIGN.md) (ako bude postavená), [CLAUDE.md](CLAUDE.md) (pravidlá a príkazy pre agenta).
 
 ## Aký problém riešim
 
-Žiadosť o privilegovaný prístup na server čaká, kým sa schvaľovateľ dostane k počítaču, hoci samotné rozhodnutie trvá pár sekúnd a dalo by sa urobiť v telefóne.
+Ľudia počas dňa zabúdajú piť a večer nevedia povedať, koľko vody v ten deň naozaj vypili.
+
+## Iniciatíva
+
+Pomôcť používateľovi plniť denný cieľ pitia. Merateľný výsledok: po 4 týždňoch používania má používateľ v Histórii splnený cieľ aspoň 5 dní zo 7.
+
+| Epic | Hlavná user story | Funkcie v SPEC |
+|---|---|---|
+| Zápis pitia | Ako používateľ chcem pridať pohár jedným klepnutím, aby zápis netrval dlhšie ako samotné napitie. | 1.1 až 1.4 |
+| Pripomienky | Ako používateľ chcem, aby mi telefón cez deň pripomenul piť, aby mi pitie nevypadlo z hlavy ani pri práci. | 2.1 až 2.3 |
+| Cieľ | Ako používateľ chcem nastaviť vlastný denný cieľ, aby zodpovedal tomu, koľko potrebujem. | 3.1 |
+| História | Ako používateľ chcem vidieť posledný týždeň, aby bolo vidieť, či sa zlepšujem. | 4.1, 4.2 |
 
 ## Kto sú moji používatelia
 
-- **Schvaľovateľ** – správca IT, vedúci tímu alebo bezpečnostný pracovník zodpovedný za konkrétne servery. Má aplikáciu v telefóne, dostáva do nej žiadosti a rozhoduje o nich. Je to jediný používateľ aplikácie.
-- **Žiadateľ** – administrátor alebo vývojár, ktorý potrebuje dočasný prístup na server. Aplikáciu nepoužíva. V MVP jeho žiadosti nahrádza simulátor priamo v aplikácii.
+Študenti a ľudia, ktorí veľa času sedia pri počítači a chcú piť pravidelnejšie. Appku používa jeden človek na svojom telefóne, bez účtu a bez prihlasovania.
 
 ## Ako chcem problém vyriešiť (MVP)
 
-Aplikácia, ktorá:
+Aplikácia s tromi obrazovkami:
 
-1. zobrazí zoznam čakajúcich žiadostí (kto žiada, na aký server, na ako dlho a prečo),
-2. v detaile žiadosti ponúkne tlačidlá **Schváliť** a **Zamietnuť**,
-3. každé rozhodnutie potvrdí biometriou (odtlačok prsta alebo tvár),
-4. pri novej žiadosti upozorní notifikáciou s vibráciou,
-5. uchová históriu vybavených žiadostí.
+1. **Dnes:** koľko vody je dnes vypitej, denný cieľ a percento splnenia. Tlačidlá +250 ml a +500 ml pridajú pohár jedným klepnutím. Pri omyle sa dá posledný záznam vrátiť. Keď sa cieľ splní, telefón krátko zavibruje.
+2. **História:** posledných 7 dní a pri každom dni informácia, či bol cieľ splnený.
+3. **Nastavenia:** denný cieľ od 1 000 do 4 000 ml a zapnutie alebo vypnutie pripomienok.
 
-Žiadosti sú uložené lokálne v telefóne. Nové žiadosti vytvára tlačidlo **Simulovať žiadosť**, ktoré v MVP nahrádza server.
+Cez deň chodia pripomienky (notifikácie) o 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00, ale iba vtedy, keď ešte nie je cieľ splnený.
+
+Merateľný cieľ: zapísať pohár vody je jedno klepnutie na obrazovke, ktorá sa otvorí ako prvá.
 
 ## Čo v MVP nebude (non-goals) a prečo
 
 | Nebude | Prečo |
 |---|---|
-| Napojenie na midPoint, Guacamole ani vlastný server | Backend je samostatný systém a predmet je o mobilnej časti. Dátová vrstva je za rozhraním, takže sa dá neskôr vymeniť bez zmeny obrazoviek. |
-| Push notifikácie cez Firebase | Vyžadujú server a konfiguráciu účtu. Lokálna notifikácia ukáže na telefóne rovnaké správanie. |
-| Prihlasovanie a viac účtov | Telefón patrí jednému schvaľovateľovi a biometria overí, že rozhoduje jeho majiteľ. |
-| Vytváranie žiadostí žiadateľmi | To je úloha webového portálu PAM systému, nie mobilnej aplikácie schvaľovateľa. |
-| Zmena alebo vrátenie rozhodnutia | Pridalo by ďalšie stavy. Odobratie už schváleného prístupu patrí do PAM systému, nie do telefónu. |
-| Expirácia žiadostí, dôvod zamietnutia | Pridali by ďalšie stavy a obrazovky, ktoré na overenie nápadu nie sú potrebné. |
-| Ukončovanie aktívnych relácií, GPS, párovanie cez QR kód | Užitočné rozšírenia, ktoré by však MVP zbytočne nafúkli. |
-| iOS | Kotlin a Jetpack Compose sú pre Android, vývoj pre iOS by vyžadoval Mac a Xcode. |
+| Vlastné množstvo, iné nápoje (káva, čaj) | Dve tlačidlá pokryjú bežný pohár aj fľašu a appka ostane na jedno klepnutie. |
+| Výpočet cieľa podľa váhy alebo športu | Odporúčania sa líšia, cieľ si každý nastaví sám. |
+| Účet, cloud, synchronizácia medzi zariadeniami | Dáta patria jednému človeku na jednom telefóne, server by projekt zbytočne skomplikoval. |
+| Grafy a štatistiky dlhšie ako 7 dní | Na kontrolu pitného režimu stačí posledný týždeň. |
+| Tlačidlo „+250 ml“ priamo v notifikácii, widget, hodinky | Pekné rozšírenia, ale každé je samostatná časť systému Android navyše. |
+| iOS | Appka je napísaná pre Android (Kotlin). |
+
+## Funkcie telefónu, ktoré appka používa
+
+| Funkcia | Na čo |
+|---|---|
+| Vibrácie | Krátka vibrácia pri splnení denného cieľa. |
+| Notifikácie | Pripomienky pitia cez deň. |
+| Úlohy na pozadí | Pripomienky chodia aj vtedy, keď appka nie je otvorená, aj po reštarte telefónu. |
+
+Internet, GPS ani fotoaparát appka nepotrebuje.
 
 ## Aké technológie potrebujem
 
-| Oblasť | Technológia |
-|---|---|
-| Jazyk | Kotlin |
-| Používateľské rozhranie | Jetpack Compose, Material 3, Navigation Compose |
-| Lokálne dáta | Room (SQLite) |
-| Biometria | AndroidX Biometric (`BiometricPrompt`) |
-| Notifikácie a vibrácia | `NotificationCompat`, notifikačný kanál s vibráciou |
-| Oneskorená simulácia žiadosti | WorkManager |
-| Nástroje | Android Studio, Android SDK, emulátor alebo telefón s Androidom 8.0+, Git a GitHub |
+- Kotlin, Jetpack Compose a Material 3 na obrazovky
+- Room (lokálna databáza) na záznamy o pití
+- DataStore na nastavenia
+- WorkManager a notifikácie na pripomienky
+- Vibrácie telefónu pri splnení cieľa
+- JUnit a Robolectric na automatické testy, ktoré bežia bez emulátora
+- Android Studio, Android SDK, Git a GitHub
+
+Presné verzie sú v [DESIGN.md](DESIGN.md).

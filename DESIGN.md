@@ -1,181 +1,419 @@
-# DESIGN – PAM Approve, verzia 1
+# DESIGN – Pitný režim, verzia 1
 
-Návrh riešenia podľa [SPEC.md](SPEC.md): dátový model, rozhranie dátovej vrstvy, obrazovky a štruktúra projektu. Zatiaľ bez kódu. Implementácia začne až po schválení tohto dokumentu.
+Návrh riešenia pre [SPEC.md](SPEC.md). Dokument je určený pre agenta, ktorý podľa neho appku naprogramuje, a pre človeka, ktorý výsledok kontroluje. Ak si DESIGN a SPEC v niečom odporujú, platí SPEC a rozpor treba opraviť v tomto dokumente.
 
-Stav: **návrh na schválenie**
+## 1. Cieľ a rozsah
 
-## 1. Architektúra
+Android aplikácia s tromi obrazovkami (Dnes, História, Nastavenia), lokálnou databázou záznamov o pití, nastaveniami v DataStore a pripomienkami cez WorkManager. Rozsah sú presne funkcie 1.1 až 4.2 zo SPEC. Čo je mimo rozsahu, uvádza SPEC v časti „Mimo rozsahu“.
 
-Jedna Android aplikácia s jedným modulom `app`. Vrstvy idú zhora nadol: obrazovka → ViewModel → repository → databáza.
+## 2. Rozhodnutia
 
-```mermaid
-flowchart TD
-    UI[Obrazovky: zoznam, detail] --> VM[ViewModely]
-    VM --> REPO[AccessRequestRepository]
-    REPO --> DB[(Room databáza)]
-    UI --> BIO[Systémový dialóg biometrie]
-    WORKER[SimulateRequestWorker] -->|nová žiadosť po 10 s| REPO
-    WORKER --> NOTIF[Notifikácia]
-    NOTIF -->|klepnutie otvorí detail| UI
+| # | Rozhodnutie |
+|---|---|
+| D1 | Jedna aktivita (`MainActivity`) a navigácia medzi tromi obrazovkami cez spodnú lištu (Navigation Compose). Tri rovnocenné obrazovky sú v spodnej lište dostupné na jedno klepnutie. |
+| D2 | Záznamy o pití sú v Room, nastavenia (cieľ, pripomienky) v DataStore Preferences. Žiadny server, žiadne povolenie `INTERNET`. Záznamy treba filtrovať podľa času, na to je databáza vhodnejšia ako súbor. Dve nastavenia by v databáze zbytočne potrebovali vlastnú tabuľku. |
+| D3 | Všetka logika, ktorá počíta (súčty, percentá, história, časy pripomienok, formáty textov), je v balíku `domain` bez závislosti od Androidu a od Room, aby sa dala testovať obyčajnými JUnit testami. Doména pracuje s vlastnou triedou `Drink`, repozitár na ňu prevádza entitu `DrinkEntry`. |
+| D4 | Čas sa nikde nečíta priamo zo systému. Všade sa používa `java.time.Clock` z `AppContainer`, testy ho nahradia vlastnými hodinami. |
+| D5 | Pripomienky plánuje WorkManager ako jednorazovú úlohu na najbližší čas pripomienky. Úloha po dobehnutí naplánuje ďalšiu. Presné budíky (`SCHEDULE_EXACT_ALARM`) sa nepoužívajú, lebo vyžadujú špeciálne povolenie. |
+| D6 | Závislosti sa vytvárajú ručne v `AppContainer`, bez Hiltu a Koinu. Tried je málo a knižnica na vkladanie závislostí by pridala ďalšie generovanie kódu a ďalšie verzie. |
+| D7 | Automatické testy bežia na JVM cez Robolectric, vrátane testov obrazoviek v Compose. Emulátor sa používa iba na ručnú kontrolu v časti 9.3. Agent tak vie spustiť všetky automatické testy bez emulátora. |
+| D8 | Vibrácia je za rozhraním `Haptics`, aby test vedel overiť, koľkokrát appka zavibrovala. |
+| D9 | WorkManager sa inicializuje na požiadanie: manifest odstráni `androidx.work.WorkManagerInitializer` (`tools:node="remove"`) a `PitnyRezimApp` implementuje `Configuration.Provider`. Testy vďaka tomu môžu pred prvým použitím zavolať `WorkManagerTestInitHelper.initializeTestWorkManager`. |
+| D10 | Ikony sú vlastné vektorové súbory v `res/drawable`, bez knižnice ikon: `ic_water_drop` (Dnes a malá ikona notifikácie), `ic_history`, `ic_settings`, `ic_add`, `ic_remove`. |
+
+## 3. Prostredie a verzie
+
+Verzie sú pevné. Agent nesmie meniť verziu ani pridať knižnicu, ktorá tu nie je.
+
+| Čo | Verzia |
+|---|---|
+| JDK | 21 (JetBrains Runtime z Android Studia), kód sa prekladá pre Java 17 |
+| Gradle (wrapper) | 9.6.0 |
+| Android Gradle Plugin | 9.5.3 (Kotlin je zabudovaný v AGP, plugin `org.jetbrains.kotlin.android` sa nepoužíva) |
+| Kotlin (`org.jetbrains.kotlin:kotlin-gradle-plugin` a plugin `org.jetbrains.kotlin.plugin.compose`) | 2.4.21 |
+| KSP (`com.google.devtools.ksp`) | 2.3.14 |
+| compileSdk, targetSdk, minSdk | 36, 36, 26 |
+| Compose BOM | 2026.11.01: `androidx.compose.ui:ui`, `androidx.compose.material3:material3`, testovacie `androidx.compose.ui:ui-test-junit4` a `debugImplementation androidx.compose.ui:ui-test-manifest` |
+| androidx.core:core-ktx | 1.19.1 |
+| androidx.activity:activity-compose | 1.13.0 |
+| androidx.lifecycle (viewmodel-compose, runtime-compose) | 2.11.1 |
+| androidx.navigation:navigation-compose | 2.10.2 |
+| androidx.room (runtime, ktx, compiler) | 2.8.5 |
+| androidx.datastore:datastore-preferences | 1.3.0 |
+| androidx.work (work-runtime-ktx, work-testing) | 2.12.0 |
+| junit:junit | 4.13.2 |
+| org.robolectric:robolectric | 4.18.1 (testy bežia na SDK 36) |
+| androidx.test:core, androidx.test.ext:junit | 1.7.0, 1.3.0 |
+| kotlinx-coroutines-test | 1.11.0 |
+
+Verzie sú v `gradle/libs.versions.toml`. Balík a `applicationId` sú `sk.vma.pitnyrezim`.
+
+Kotlin je zabudovaný v AGP, ktoré má predvolene staršiu verziu. Na verziu 2.4.21 sa zdvihne tak, ako to opisuje dokumentácia AGP: koreňový `build.gradle.kts` má v bloku `buildscript` závislosť `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")` a v bloku `plugins` plugin `org.jetbrains.kotlin.plugin.compose` verzie 2.4.21 s `apply false`. Modul `app` používa pluginy `com.android.application`, `org.jetbrains.kotlin.plugin.compose` a `com.google.devtools.ksp`. V `app/build.gradle.kts` je `testOptions.unitTests.isIncludeAndroidResources = true` a `buildFeatures { compose = true; buildConfig = true }`.
+
+V koreni repozitára je `.gitattributes` s riadkami `gradlew text eol=lf` a `*.bat text eol=crlf`, aby `gradlew` fungoval v Git Bash aj po klonovaní na Windows.
+
+## 4. Dátový model
+
+### 4.1 Tabuľka `drink_entry` (Room)
+
+| Stĺpec | Typ | Popis |
+|---|---|---|
+| `id` | Long, primárny kľúč, autoincrement | |
+| `amountMl` | Int | 250 alebo 500 |
+| `createdAt` | Long | Čas pridania v milisekundách od 1. 1. 1970 (UTC), z `Clock` |
+
+Index na `createdAt`. Databáza sa volá `pitny_rezim.db`, verzia 1, bez exportu schémy.
+
+### 4.2 Nastavenia (DataStore, súbor `settings`)
+
+| Kľúč | Typ | Predvolená hodnota |
+|---|---|---|
+| `daily_goal_ml` | Int | 2000 |
+| `reminders_enabled` | Boolean | true |
+
+## 5. Pravidlá
+
+Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená kalendárny deň v časovom pásme z `Clock`.
+
+**Výpočty (V)**
+- **V1** Deň začína o 00:00:00.000 a končí tesne pred 00:00 nasledujúceho dňa. Záznam patrí do dňa podľa `createdAt` prepočítaného do časového pásma hodín.
+- **V2** Súčet dňa je súčet `amountMl` všetkých záznamov toho dňa.
+- **V3** Percento = súčet × 100 / cieľ, celočíselné delenie (zaokrúhlenie nadol). Môže byť nad 100.
+- **V4** Ukazovateľ priebehu = súčet / cieľ, najviac 1,0.
+- **V5** Cieľ je splnený, keď súčet ≥ cieľ.
+- **V6** Vibrácia nastane iba pri pridaní vody, a to vtedy, keď súčet pred pridaním < cieľ a súčet po pridaní ≥ cieľ. Trvá 300 ms (`VibrationEffect.createOneShot(300, DEFAULT_AMPLITUDE)`). `TodayViewModel.add` vykonáva pridania postupne cez `Mutex` a súčet pred pridaním číta z databázy, takže ani rýchle dvojité klepnutie nezavibruje dvakrát.
+- **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne.
+- **V8** Pridať sa dá iba 250 alebo 500 ml. Iná hodnota v `DrinkRepository.add` vyhodí `IllegalArgumentException`.
+- **V9** Obrazovka Dnes zisťuje aktuálny dátum každých 60 sekúnd. Keď sa dátum zmení, prepočíta súčet pre nový deň.
+
+**Cieľ (C)**
+- **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml.
+- **C2** Mínus a plus menia cieľ o 250 ml. Mínus je neaktívne pri 1 000 ml, plus pri 4 000 ml.
+- **C3** `SettingsRepository.setDailyGoalMl` s neplatnou hodnotou vyhodí `IllegalArgumentException`.
+
+**História (H)**
+- **H1** História má vždy 7 riadkov: dnes a 6 predošlých dní, najnovší prvý. Deň bez záznamu má súčet 0.
+- **H2** Riadok má označenie „Splnené“, keď súčet dňa ≥ aktuálny cieľ.
+- **H3** Názov riadku: dnešný deň „Dnes“, predošlý „Včera“, ostatné skratka dňa a dátum podľa F3.
+
+**Pripomienky (P)**
+- **P1** Časy pripomienok sú 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00 miestneho času.
+- **P2** Najbližší čas je prvý čas z P1, ktorý je ostro po aktuálnom čase. Po 20:00 je to 10:00 nasledujúceho dňa. Príklady: 9:30 dáva 10:00, 10:00 dáva 12:00, 20:00 dáva 10:00 ďalší deň, 0:30 dáva 10:00 v ten istý deň.
+- **P3** Oneskorenie úlohy sa počíta cez `ZonedDateTime` v časovom pásme hodín, aby bolo správne aj pri zmene letného času.
+- **P4** Úloha má jedinečný názov `reminder`. Pri štarte appky a pri zapnutí prepínača sa plánuje s `ExistingWorkPolicy.KEEP`. Z bežiacej úlohy sa ďalšia plánuje s `ExistingWorkPolicy.APPEND_OR_REPLACE`, aby nezrušila samu seba.
+- **P5** Keď úloha dobehne: ak sú pripomienky vypnuté, neurobí nič a ďalšiu nenaplánuje. Inak notifikáciu zobrazí iba vtedy, keď dnešný súčet < cieľ, a potom vždy naplánuje ďalšiu.
+- **P6** Vypnutie prepínača zruší úlohu `reminder` (`cancelUniqueWork`).
+- **P7** Notifikácia má ID 1001 (nová nahradí starú), kanál `reminders` s názvom „Pripomienky pitia“ a predvolenou dôležitosťou, malú ikonu `ic_water_drop`, nadpis „Čas napiť sa“, text podľa F4, `setAutoCancel(true)` a po klepnutí otvorí `MainActivity` na obrazovke Dnes.
+- **P8** Na Androide 13+ sa pri každom spustení `MainActivity` vypýta povolenie `POST_NOTIFICATIONS`, ak ho appka nemá. Systém po dvoch odmietnutiach dialóg sám prestane ukazovať. SPEC 2.3b preto sľubuje iba otázku pri prvom spustení.
+- **P9** Text upozornenia v Nastaveniach sa zobrazí, keď sú pripomienky zapnuté a `NotificationManagerCompat.areNotificationsEnabled()` vráti false. Kontroluje sa pri každom návrate na obrazovku (`ON_RESUME`).
+- **P10** `ReminderNotifier.show` pred zobrazením overí `areNotificationsEnabled()` a na Androide 13+ aj povolenie `POST_NOTIFICATIONS` (`ContextCompat.checkSelfPermission`). Bez nich nič nezobrazí. Vďaka tomu lint nehlási `MissingPermission`. Testy notifikácií si povolenie udelia cez `ShadowApplication.grantPermissions`.
+
+**Formáty (F)**
+- **F1** Číslo sa píše s obyčajnou medzerou (U+0020) medzi tisíckami a pred jednotkou: `1 250 ml`, `0 ml`. Nepoužíva sa formátovanie podľa `Locale`, lebo slovenský formát vkladá nezalomiteľnú medzeru a texty by sa nezhodovali so SPEC.
+- **F2** Riadok pod súčtom: `z {cieľ} ml ({percento} %)` s jednou obyčajnou medzerou medzi každou časťou, napríklad „z 2 000 ml (37 %)“.
+- **F3** Dátum v histórii: skratka dňa (Po, Ut, St, Št, Pi, So, Ne), medzera, `d. M.`, napríklad „Po 7. 12.“.
+- **F4** Text pripomienky: `Dnes zatiaľ {súčet} z {cieľ} ml.`, napríklad „Dnes zatiaľ 500 z 2 000 ml.“.
+
+**Keď niečo nejde podľa plánu**
+
+| Situácia | Čo appka urobí |
+|---|---|
+| Notifikácie sú zakázané alebo povolenie odmietnuté | Appka funguje ďalej, pripomienky sa nezobrazia (P10) a Nastavenia ukážu upozornenie (P9). |
+| Rýchle dvojité klepnutie na „+250 ml“ | Vzniknú dva záznamy, každé klepnutie je jeden pohár. Vibrácia nastane najviac raz (V6). Omyl sa dá vrátiť (V7). |
+| Používateľ zmení čas alebo časové pásmo v telefóne | Súčty sa prepočítajú podľa nového času do 60 sekúnd (V1, V9). Najbližšia už naplánovaná pripomienka sa môže posunúť, ďalšie sa plánujú podľa nového času (P2). |
+| Systém ukončí appku počas behu pripomienky | WorkManager úlohu spustí znova. Notifikácia má stále ID 1001, takže sa nezdvojí (P7). |
+| Appka sa prvýkrát spustí po 20:00 | Prvá pripomienka príde nasledujúci deň o 10:00 (P2). |
+
+## 6. Rozhrania
+
+Toto sú verejné signatúry. Agent ich nesmie meniť. Súkromné pomocné funkcie si môže pridať.
+
+```kotlin
+// domain (čistý Kotlin, bez importov z android.* a androidx.*)
+data class Drink(val amountMl: Int, val createdAt: Long)                          // createdAt v ms od 1. 1. 1970 UTC
+
+object HydrationRules {
+    const val DEFAULT_GOAL_ML = 2000
+    const val MIN_GOAL_ML = 1000
+    const val MAX_GOAL_ML = 4000
+    const val GOAL_STEP_ML = 250
+    val AMOUNTS_ML: List<Int> = listOf(250, 500)
+    fun dayStartMillis(day: LocalDate, zone: ZoneId): Long                          // V1
+    fun totalFor(drinks: List<Drink>, day: LocalDate, zone: ZoneId): Int           // V2
+    fun percent(totalMl: Int, goalMl: Int): Int                                    // V3
+    fun progress(totalMl: Int, goalMl: Int): Float                                 // V4
+    fun goalJustReached(beforeMl: Int, afterMl: Int, goalMl: Int): Boolean         // V6
+    fun isValidGoal(goalMl: Int): Boolean                                          // C1
+    fun stepGoal(goalMl: Int, steps: Int): Int                                     // C2, výsledok orezaný na 1000..4000
+}
+
+object Formatters {
+    fun number(value: Int): String                         // F1: 1250 -> "1 250"
+    fun ml(value: Int): String                             // F1: 1250 -> "1 250 ml"
+    fun goalLine(totalMl: Int, goalMl: Int): String        // F2
+    fun dayLabel(day: LocalDate, today: LocalDate): String // H3, F3
+    fun reminderText(totalMl: Int, goalMl: Int): String    // F4
+}
+
+data class DaySummary(val day: LocalDate, val totalMl: Int, val goalMet: Boolean)
+
+object HistoryBuilder {
+    fun lastSevenDays(drinks: List<Drink>, today: LocalDate, zone: ZoneId, goalMl: Int): List<DaySummary> // H1, H2
+}
+
+object ReminderSchedule {
+    val SLOTS: List<LocalTime>                                                     // P1
+    fun nextSlotAfter(now: LocalDateTime): LocalDateTime                           // P2
+    fun shouldNotify(enabled: Boolean, todayTotalMl: Int, goalMl: Int): Boolean    // P5
+}
+
+// data
+@Entity(tableName = "drink_entry", indices = [Index("createdAt")])
+data class DrinkEntry(@PrimaryKey(autoGenerate = true) val id: Long = 0, val amountMl: Int, val createdAt: Long)
+
+@Dao interface DrinkEntryDao {
+    @Insert suspend fun insert(entry: DrinkEntry): Long
+    @Query("SELECT * FROM drink_entry WHERE createdAt >= :fromMs ORDER BY createdAt DESC, id DESC")
+    fun observeFrom(fromMs: Long): Flow<List<DrinkEntry>>
+    @Query("SELECT * FROM drink_entry WHERE createdAt >= :fromMs AND createdAt < :toMs ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestBetween(fromMs: Long, toMs: Long): DrinkEntry?
+    @Query("SELECT COALESCE(SUM(amountMl), 0) FROM drink_entry WHERE createdAt >= :fromMs AND createdAt < :toMs")
+    suspend fun sumBetween(fromMs: Long, toMs: Long): Int
+    @Delete suspend fun delete(entry: DrinkEntry)
+}
+
+@Database(entities = [DrinkEntry::class], version = 1, exportSchema = false)
+abstract class AppDatabase : RoomDatabase() { abstract fun drinkEntryDao(): DrinkEntryDao }
+
+class DrinkRepository(dao: DrinkEntryDao, clock: Clock) {
+    fun observeFrom(fromDay: LocalDate): Flow<List<Drink>>   // DrinkEntry sa prevedie na Drink
+    suspend fun add(amountMl: Int)                 // V8, createdAt = clock.millis()
+    suspend fun undoLast(day: LocalDate): Boolean  // V7, false ak nebolo čo vrátiť
+    suspend fun totalFor(day: LocalDate): Int      // V2
+}
+
+class SettingsRepository(dataStore: DataStore<Preferences>) {
+    val dailyGoalMl: Flow<Int>
+    val remindersEnabled: Flow<Boolean>
+    suspend fun setDailyGoalMl(value: Int)         // C3
+    suspend fun setRemindersEnabled(value: Boolean)
+}
+
+// vibrácia a pripomienky
+interface Haptics { fun goalReached() }
+class VibratorHaptics(context: Context) : Haptics  // V6
+
+class ReminderNotifier(context: Context) {
+    fun ensureChannel()
+    fun show(totalMl: Int, goalMl: Int)            // P7, P10
+    fun areNotificationsEnabled(): Boolean         // P9
+    companion object { const val CHANNEL_ID = "reminders"; const val NOTIFICATION_ID = 1001 }
+}
+
+class ReminderScheduler(workManager: WorkManager, clock: Clock) {
+    fun scheduleNext(policy: ExistingWorkPolicy)   // P2, P3, P4
+    fun cancel()                                   // P6
+    companion object { const val WORK_NAME = "reminder" }
+}
+
+class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) // P5
+
+// aplikácia
+class AppContainer(
+    val clock: Clock,
+    val database: AppDatabase,
+    val dataStore: DataStore<Preferences>,
+    val haptics: Haptics,
+    val notifier: ReminderNotifier,
+    val reminderScheduler: ReminderScheduler,
+) {
+    val drinkRepository: DrinkRepository
+    val settingsRepository: SettingsRepository
+    companion object { fun create(context: Context): AppContainer }  // produkčné hodnoty
+}
+
+open class PitnyRezimApp : Application(), Configuration.Provider {
+    lateinit var container: AppContainer
+    protected open fun createContainer(): AppContainer   // AppContainer.create(this), testy ho prepíšu
+    protected open fun scheduleRemindersOnStart()        // ak sú pripomienky zapnuté, scheduleNext(KEEP); TestApp ho prepíše na prázdny
+    override val workManagerConfiguration: Configuration
+}
+
+fun currentDateFlow(clock: Clock, tickMillis: Long = 60_000): Flow<LocalDate>  // V9
+
+// obrazovky
+data class TodayUiState(val totalMl: Int, val goalMl: Int, val percent: Int, val progress: Float, val goalMet: Boolean, val canUndo: Boolean)
+class TodayViewModel(drinks: DrinkRepository, settings: SettingsRepository, haptics: Haptics, clock: Clock) : ViewModel() {
+    val state: StateFlow<TodayUiState>
+    fun add(amountMl: Int)
+    fun undo()
+}
+
+class HistoryViewModel(drinks: DrinkRepository, settings: SettingsRepository, clock: Clock) : ViewModel() {
+    val days: StateFlow<List<DaySummary>>
+}
+
+data class SettingsUiState(val goalMl: Int, val canDecrease: Boolean, val canIncrease: Boolean, val remindersEnabled: Boolean, val showNotificationsWarning: Boolean)
+class SettingsViewModel(settings: SettingsRepository, scheduler: ReminderScheduler, notifier: ReminderNotifier) : ViewModel() {
+    val state: StateFlow<SettingsUiState>
+    fun decreaseGoal()
+    fun increaseGoal()
+    fun setRemindersEnabled(enabled: Boolean)      // true: scheduleNext(KEEP), false: cancel()
+    fun refreshNotificationsWarning()              // P9, volá sa pri ON_RESUME
+    fun sendTestReminder()                         // iba v debug buildoch, notifier.show s aktuálnymi hodnotami
+}
+
+@Composable fun TodayScreen(viewModel: TodayViewModel)
+@Composable fun HistoryScreen(viewModel: HistoryViewModel)
+@Composable fun SettingsScreen(viewModel: SettingsViewModel)
 ```
 
-- **Jeden zdroj pravdy je databáza.** Obrazovky sledujú dáta ako `Flow`, takže žiadosť, ktorú vloží simulátor na pozadí, sa v zozname objaví sama.
-- **Repository je rozhranie.** Pri napojení na midPoint sa vymení iba jeho implementácia za REST klienta, obrazovky ostanú rovnaké.
-- **Bez knižnice na vkladanie závislostí.** Trieda `Application` vytvorí databázu a repository raz a ViewModely aj worker si ich vezmú odtiaľ.
+`AppContainer` a `PitnyRezimApp` rastú po krokoch z časti 11: krok 3 zavedie `clock`, `database`, `dataStore` a oba repozitáre, krok 4 pridá `haptics`, krok 6 pridá `notifier`, `reminderScheduler` a `Configuration.Provider` (D9), krok 7 pridá `scheduleRemindersOnStart()`. Podobne `SettingsViewModel` má v kroku 5 iba parameter `settings` a parametre `scheduler` a `notifier` dostane v kroku 7. Výsledok po kroku 7 musí presne zodpovedať signatúram vyššie.
 
-## 2. Dátový model
+ViewModely sa vytvárajú cez `viewModelFactory` z `AppContainer`. Po kroku 7 `PitnyRezimApp.onCreate` nastaví `container = createContainer()`, zavolá `notifier.ensureChannel()` a potom `scheduleRemindersOnStart()`. V testoch je `scheduleRemindersOnStart()` prázdne, aby štart appky nenaplánoval úlohu, ktorú test nečaká.
 
-Jedna entita `AccessRequest`, tabuľka `access_request`.
+## 7. Obrazovky a texty
 
-| Pole | Typ | Popis a príklad |
-|---|---|---|
-| `id` | Long, primárny kľúč, autoincrement | Slúži aj ako ID notifikácie. |
-| `requesterName` | String | „Peter Kováč“ |
-| `targetServer` | String | „db-prod-01“ |
-| `protocol` | enum: `SSH`, `RDP` | Spôsob pripojenia na server cez Guacamole. |
-| `reason` | String | „Oprava zaseknutej nočnej zálohy“ |
-| `durationMinutes` | Int | Požadovaná dĺžka prístupu: 30, 60, 120 alebo 240. |
-| `createdAt` | Long, epoch ms | Čas vytvorenia. |
-| `status` | enum: `PENDING`, `APPROVED`, `REJECTED` | Stav žiadosti. |
-| `decidedAt` | Long, epoch ms, nepovinné | Čas rozhodnutia, prázdne kým je žiadosť čakajúca. |
+| Obrazovka | Obsah |
+|---|---|
+| Dnes (štart) | Súčet podľa F1 veľkým písmom, pod ním riadok podľa F2, ukazovateľ priebehu (`testTag = "progress"`), tlačidlá „+250 ml“ a „+500 ml“, textové tlačidlo „Vrátiť posledný“. Pri splnenom cieli text „Denný cieľ splnený“. |
+| História | 7 riadkov (`testTag = "history_row"`), v každom názov dňa (H3), súčet (F1) a pri splnenom cieli „Splnené“. |
+| Nastavenia | „Denný cieľ“ s hodnotou (F1) medzi ikonami mínus (popis „Znížiť cieľ“) a plus (popis „Zvýšiť cieľ“). Prepínač „Pripomienky“ s popisom „Každé 2 hodiny od 10:00 do 20:00“. Podľa P9 text „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“ Iba v debug builde tlačidlo „Poslať pripomienku teraz“. |
 
-Všetky polia okrem `decidedAt` sú povinné. Room ukladá enumy automaticky ako text.
+Spodná lišta má položky „Dnes“, „História“, „Nastavenia“. Pevné texty sú v `res/values/strings.xml`, texty s číslami skladá `Formatters`. Názov appky je „Pitný režim“.
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: simulátor alebo ukážkové dáta
-    PENDING --> APPROVED: Schváliť + biometria
-    PENDING --> REJECTED: Zamietnuť + biometria
-    APPROVED --> [*]
-    REJECTED --> [*]
+## 8. Súbory a moduly
+
+```
+settings.gradle.kts, build.gradle.kts, gradle.properties, .gitattributes
+gradle/libs.versions.toml, gradle/wrapper/*, gradlew, gradlew.bat
+app/build.gradle.kts
+app/src/main/AndroidManifest.xml          povolenia VIBRATE a POST_NOTIFICATIONS, bez INTERNET
+app/src/main/res/values/strings.xml, themes.xml
+app/src/main/res/drawable/ic_water_drop.xml, ic_history.xml, ic_settings.xml, ic_add.xml, ic_remove.xml
+app/src/main/java/sk/vma/pitnyrezim/
+    PitnyRezimApp.kt, AppContainer.kt, MainActivity.kt
+    domain/Drink.kt, HydrationRules.kt, Formatters.kt, HistoryBuilder.kt, ReminderSchedule.kt
+    data/DrinkEntry.kt, DrinkEntryDao.kt, AppDatabase.kt, DrinkRepository.kt, SettingsRepository.kt
+    haptics/Haptics.kt                    Haptics a VibratorHaptics
+    reminder/ReminderNotifier.kt, ReminderScheduler.kt, ReminderWorker.kt
+    ui/AppNavigation.kt, ui/DateTicker.kt, ui/theme/Theme.kt
+    ui/today/TodayScreen.kt, TodayViewModel.kt
+    ui/history/HistoryScreen.kt, HistoryViewModel.kt
+    ui/settings/SettingsScreen.kt, SettingsViewModel.kt
+app/src/test/resources/robolectric.properties   sdk=36, application=sk.vma.pitnyrezim.testutil.TestApp
+app/src/test/java/sk/vma/pitnyrezim/
+    testutil/MutableClock.kt, FakeHaptics.kt, TestApp.kt
+    (testy z časti 9.2)
 ```
 
-**Ukážkové dáta.** Pri vytvorení databázy (callback `onCreate`) sa vložia 3 čakajúce žiadosti. Callback beží iba raz, takže pri ďalšom spustení sa nevytvoria znova (kritérium 3.2).
+`TestApp` dedí z `PitnyRezimApp` a v `createContainer()` najprv zavolá `WorkManagerTestInitHelper.initializeTestWorkManager`, potom vytvorí `AppContainer` s Room v pamäti, DataStore v dočasnom súbore, `MutableClock` v pásme `Europe/Bratislava` (štart 12. 12. 2026 9:30) a `FakeHaptics`. `scheduleRemindersOnStart()` prepíše na prázdnu funkciu. Test si hodiny a dáta nastaví cez `ApplicationProvider.getApplicationContext<TestApp>().container`.
 
-| Žiadateľ | Server | Protokol | Dĺžka | Dôvod | Vytvorená |
-|---|---|---|---|---|---|
-| Peter Kováč | db-prod-01 | SSH | 60 min | Oprava zaseknutej nočnej zálohy | pred 5 min |
-| Jana Horváthová | win-ad-01 | RDP | 30 min | Reset hesla servisného účtu | pred 20 min |
-| Martin Tóth | app-prod-03 | SSH | 120 min | Kontrola logov po nasadení | pred 1 h |
+## 9. Testy a overenie
 
-**Simulované žiadosti** vznikajú náhodnou kombináciou hodnôt z pevných zoznamov (6 mien, 6 serverov, 6 dôvodov, protokol, dĺžka) s aktuálnym časom a stavom `PENDING`.
+### 9.1 Ako sa testuje
 
-## 3. Rozhranie dátovej vrstvy
+- Unit testy (JUnit 4) pre všetko v `domain`. Každý príklad uvedený v pravidlách časti 5 je povinný testovací prípad.
+- Robolectric testy pre Room, DataStore, WorkManager, notifikácie a obrazovky v Compose (`createComposeRule`). Bežia bez emulátora príkazom z časti 10.
+- Testy obrazoviek používajú skutočné ViewModely nad kontajnerom z `TestApp`, nie falošné dáta.
+- Ručná kontrola na emulátore iba pre veci, ktoré Robolectric nedokáže (9.3).
 
-Verzia 1 nemá serverové API. Rozhraním je `AccessRequestRepository`.
+### 9.2 Kritériá a testy
 
-| Operácia | Vstup | Správanie |
-|---|---|---|
-| `observePending` | – | Čakajúce žiadosti, najnovšie hore (podľa `createdAt`). |
-| `observeHistory` | – | Vybavené žiadosti, najnovšie rozhodnuté hore (podľa `decidedAt`). |
-| `observeById` | `id` | Jedna žiadosť pre detail, prázdne ak neexistuje. |
-| `decide` | `id`, `APPROVED` alebo `REJECTED` | Nastaví stav a `decidedAt`, ale iba ak je žiadosť ešte `PENDING`. Vráti, či sa niečo zmenilo, takže dvojité klepnutie nič nepokazí. |
-| `insert` | nová žiadosť | Uloží žiadosť a vráti jej `id`. Používa ho simulátor a ukážkové dáta. |
+A = automatický test, R = ručná kontrola.
 
-## 4. Obrazovky a navigácia
-
-Navigation Compose s dvoma obrazovkami.
-
-| Cesta | Obrazovka | Obsah | Funkcie |
+| Kritérium | Pravidlo | Test | Typ |
 |---|---|---|---|
-| `requests` | Zoznam | Horná lišta „PAM Approve“, záložky **Čakajúce** a **História**, tlačidlo **Simulovať žiadosť** (iba na záložke Čakajúce), text pri prázdnom zozname. | 1.1, 2.3, 3.1 |
-| `requests/{id}` | Detail | Šípka späť, štítok stavu, polia žiadosti. Pri čakajúcej žiadosti tlačidlá **Zamietnuť** a **Schváliť**, pri vybavenej výsledok a čas rozhodnutia. | 1.2, 1.3, 1.4, 2.2 |
+| 1.1a | V2, V3, F1, F2 | `TodayScreenTest.firstLaunchShowsZero` | A |
+| 1.1b | V2, V3 | `HydrationRulesTest.percentRoundsDown` (750, 2000 dáva 37), `TodayScreenTest.showsTodayTotal` | A |
+| 1.1c | V1 | `HydrationRulesTest.dayBoundary` (23:59 včera nie, 00:00 dnes áno) | A |
+| 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0) | A |
+| 1.2a | V2 | `TodayScreenTest.add250UpdatesTotal` | A |
+| 1.2b | V8 | `DrinkRepositoryTest.addStoresOneEntryWithClockTime`, `DrinkRepositoryTest.addRejectsOtherAmounts` | A |
+| 1.2c | V3, V4 | `HydrationRulesTest.percentOver100AndProgressCapped`, `TodayScreenTest.progressFullOverGoal` | A |
+| 1.3a | V7 | `DrinkRepositoryTest.undoRemovesNewestOfDay` | A |
+| 1.3b | V7 | `TodayScreenTest.undoDisabledWithoutTodayEntries` | A |
+| 1.4a | V5, V6 | `TodayScreenTest.reachingGoalVibratesOnceAndShowsText` (FakeHaptics = 1), ručne text na emulátore (9.3) | A, R |
+| 1.4b | V6 | `HydrationRulesTest.goalJustReached`, `TodayViewModelTest.noVibrationWhenAlreadyMet`, `TodayViewModelTest.fastDoubleAddVibratesOnce` (dve `add(500)` naraz pri 1 500 ml, FakeHaptics = 1) | A |
+| 1.4c | V5, V6 | `TodayViewModelTest.undoBelowGoalThenAddVibratesAgain` | A |
+| 2.1a | P2, P5, P7, P10, F4 | `ReminderSchedulerTest.schedulesNextSlotDelay` (9:30 dáva 30 min), `ReminderWorkerTest.postsReminderBelowGoal`, ručne skutočné doručenie | A, R |
+| 2.1b | P1, P2 | `ReminderScheduleTest.nextSlotAfter` (príklady z P2) | A |
+| 2.1c | P5 | `ReminderWorkerTest.noReminderWhenGoalMet` | A |
+| 2.1d | D5 | Ručne: reštart emulátora a čakanie na najbližší čas | R |
+| 2.1e | P7 | `ReminderWorkerTest.secondReminderReplacesFirst` (jedna notifikácia s ID 1001) | A |
+| 2.2a | P7 | `ReminderWorkerTest.contentIntentOpensMainActivity`, ručne klepnutie | A, R |
+| 2.3a | P5, P6 | `SettingsScreenTest.switchOffCancelsWork`, `ReminderWorkerTest.disabledDoesNothing` | A |
+| 2.3b | P8 | Ručne na emulátore s Androidom 13+ | R |
+| 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled` | A |
+| 3.1a | C1 | `SettingsRepositoryTest.defaults` | A |
+| 3.1b | C1, C2 | `HydrationRulesTest.stepGoalClamps`, `SettingsScreenTest.goalButtonsLimits` | A |
+| 3.1c | C2, V6, H2 | `TodayScreenTest.goalChangeUpdatesWithoutVibration`, `HistoryScreenTest.goalChangeUpdatesSplnene` | A |
+| 4.1a | H1, H3, F3 | `HistoryBuilderTest.sevenDaysNewestFirst`, `FormattersTest.dayLabel`, `HistoryScreenTest.showsSevenRows` | A |
+| 4.1b | H1 | `HistoryBuilderTest.emptyDayIsZero` | A |
+| 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` | A |
+| 4.2a | D2 | `DrinkRepositoryTest.dataSurvivesReopen` (súbor DB), `SettingsRepositoryTest.valuesSurviveReopen`, ručne reštart | A, R |
+| – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`) | A |
+| – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (900, 1100 a 4250 vyhodia výnimku) | A |
+| – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
+| – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate` | A |
 
-```
-+--------------------------------+     +--------------------------------+
-| PAM Approve                    |     | <  Žiadosť o prístup           |
-| [ Čakajúce (3) ]  [ História ] |     |                                |
-+--------------------------------+     |  [ Čaká na rozhodnutie ]       |
-| Peter Kováč              14:27 |     |                                |
-| db-prod-01 · SSH · 60 min      |     |  Žiadateľ   Peter Kováč        |
-+--------------------------------+     |  Server     db-prod-01         |
-| Jana Horváthová          14:12 |     |  Protokol   SSH                |
-| win-ad-01 · RDP · 30 min       |     |  Dĺžka      60 min             |
-+--------------------------------+     |  Vytvorená  14:27              |
-| Martin Tóth              13:32 |     |                                |
-| app-prod-03 · SSH · 2 h        |     |  Dôvod                         |
-+--------------------------------+     |  Oprava zaseknutej nočnej      |
-|                                |     |  zálohy                        |
-|          [ + Simulovať žiadosť]|     |                                |
-+--------------------------------+     |  [ Zamietnuť ]    [ Schváliť ] |
-                                       +--------------------------------+
-```
+Riadky s pomlčkou sú pravidlá bez vlastného kritéria v SPEC, ktoré treba otestovať, lebo sa v nich ľahko urobí chyba.
 
-Formáty:
+### 9.3 Ručná kontrola na emulátore
 
-- Čas: dnes iba „14:27“, inak „24. 10. 14:27“.
-- Dĺžka: do 60 minút „30 min“ a „60 min“, inak v hodinách „2 h“ a „4 h“.
-- Stav: „Čaká na rozhodnutie“, „Schválená“, „Zamietnutá“.
+Emulátor Pixel s Androidom 16 (API 36), nainštalované cez `./gradlew installDebug`.
 
-**Otvorenie z notifikácie.** Detail má deep link `pamapprove://requests/{id}`. Notifikácia ho otvorí cez `TaskStackBuilder`, takže pod detailom je zoznam a tlačidlo späť vedie naň (kritérium 2.2).
+Ručnú kontrolu robí človek po kroku 7. Agenti body nezaškrtávajú, v reporte ich uvedú ako čakajúce na človeka. Poradie je dôležité, pripomienky sa kontrolujú skôr, ako je cieľ splnený.
 
-## 5. Tok rozhodnutia
+- [ ] Pred prvým spustením vypnúť v emulátore automatický čas a nastaviť 9:55. Appku nainštalovať a spustiť. Zobrazí sa dialóg povolenia notifikácií (2.3b). Povoliť.
+- [ ] Stlačiť „+250 ml“ a appku dať na pozadie. Prepínač sa nemení, pripomienku naplánoval štart appky (P4). O 10:00, najneskôr do 10:15, príde „Čas napiť sa“ s textom „Dnes zatiaľ 250 z 2 000 ml.“ (2.1a).
+- [ ] Klepnúť na notifikáciu. Otvorí sa Dnes a notifikácia zmizne (2.2a).
+- [ ] Nastaviť čas na 11:55, reštartovať emulátor a appku neotvárať. Do 12:15 podľa hodín emulátora príde ďalšia pripomienka (2.1d). Potom appku otvoriť, ostalo 250 ml (4.2a).
+- [ ] Pridať vodu po cieľ. Zobrazí sa „Denný cieľ splnený“ (1.4a). Vibráciu emulátor nevie prehrať, tú overuje automatický test cez `FakeHaptics`.
 
-Schválenie aj zamietnutie idú rovnakým tokom, líšia sa iba výsledným stavom.
+### 9.4 Čo testy nedokazujú
 
-1. Používateľ klepne na **Schváliť** alebo **Zamietnuť**.
-2. Aplikácia overí, či má telefón nastavenú silnú biometriu (`BIOMETRIC_STRONG`). Ak nie, zobrazí hlásenie „Na telefóne nie je nastavený odtlačok prsta ani tvár“ a skončí.
-3. Zobrazí systémový dialóg `BiometricPrompt` s titulkom „Schváliť žiadosť“ alebo „Zamietnuť žiadosť“, podtitulkom „<žiadateľ> → <server>“ a tlačidlom „Zrušiť“.
-4. Po úspešnom overení zavolá `decide` a zruší notifikáciu tejto žiadosti. Detail sa sám prekreslí na nový stav.
-5. Pri zrušení alebo chybe sa nemení nič. Nerozpoznaný prst rieši systém sám a dovolí skúsiť znova.
+- Robolectric overí, že notifikácia vznikla so správnym textom, ale nie to, kedy ju skutočný Android doručí. Režim šetrenia batérie ju môže posunúť (pozri SPEC, 15 minút).
+- Test overí, že sa zavolala vibrácia, nie že telefón naozaj zavibroval.
+- Plánovanie pri štarte appky (P4) automatický test nepokrýva, lebo `TestApp` ho vypína. Overuje ho ručná kontrola 9.3, druhý bod.
+- Niektorí výrobcovia (Xiaomi, Huawei) obmedzujú úlohy na pozadí viac ako čistý Android.
 
-`BiometricPrompt` potrebuje `FragmentActivity`, preto z nej dedí `MainActivity`.
+## 10. Príkazy
 
-Rozhodnutie sa vo verzii 1 nikam neodosiela, takže sa nepodpisuje. Pri napojení na server ho podpíše kľúč z Android Keystore, ktorý odomkne práve biometria.
+Spúšťajú sa z koreňa repozitára. V PowerShelli sa namiesto `./gradlew` píše `.\gradlew.bat`.
 
-## 6. Notifikácie a simulácia
+| Účel | Príkaz |
+|---|---|
+| Build | `./gradlew assembleDebug` |
+| Všetky testy | `./gradlew testDebugUnitTest` |
+| Jeden test | `./gradlew testDebugUnitTest --tests "sk.vma.pitnyrezim.domain.ReminderScheduleTest"` |
+| Lint (krok 7) | `./gradlew lintDebug` |
+| Inštalácia na emulátor (iba ručne) | `./gradlew installDebug` |
 
-- **Kanál** „Žiadosti o prístup“ s vysokou dôležitosťou (notifikácia vyskočí na obrazovke) a zapnutou vibráciou. Vytvorí sa pri štarte aplikácie.
-- **Povolenie notifikácií** si aplikácia na Androide 13 a novšom vypýta pri spustení, ak ho ešte nemá. Po dvoch odmietnutiach sa systém už nepýta. Bez povolenia aplikácia funguje ďalej, len bez notifikácií.
-- **Simulácia.** Tlačidlo Simulovať naplánuje cez WorkManager jednorazovú úlohu s oneskorením 10 s a zobrazí hlásenie „Žiadosť príde o 10 s“. Úloha vygeneruje žiadosť, uloží ju a zobrazí notifikáciu. WorkManager je tu preto, že úloha dobehne aj po zatvorení aplikácie, obyčajná korutina by zanikla.
-- **Notifikácia** má titulok „Nová žiadosť o prístup“ a text „<žiadateľ> → <server>“. Po klepnutí zmizne a otvorí detail. Jej ID je `id` žiadosti, takže každá žiadosť má vlastnú notifikáciu.
-- Ukážkové dáta notifikáciu nevyvolajú.
+Agent po každom kroku spustí build aj všetky testy a oba musia prejsť.
 
-Povolenia v manifeste: `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `VIBRATE`. `INTERNET` aplikácia nepotrebuje.
+## 11. Kroky implementácie
 
-## 7. Štruktúra projektu
+Každý krok je jeden beh `/implement DESIGN.md <číslo kroku>`. Pred behom musí byť všetko commitnuté. Krok robí iba svoju časť, predošlé kroky berie ako hotové a končí so zelenými testami.
 
-Balík `sk.vma.pamapprove`.
+V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebug` aj `./gradlew testDebugUnitTest` skončia úspešne a medzi testami sú všetky testy uvedené v kroku. Kritériá v zátvorke sú tie, ktorých automatické testy z tabuľky 9.2 musí krok obsahovať. Stĺpec „Stav“ prepíše človek po úspešnom behu na „hotový“.
 
-```
-VMA/
-├── PROJECT.md, SPEC.md, DESIGN.md, README.md
-├── settings.gradle.kts, build.gradle.kts
-├── gradle/libs.versions.toml          verzie knižníc na jednom mieste
-└── app/src/
-    ├── main/java/sk/vma/pamapprove/
-    │   ├── PamApproveApp.kt           Application: databáza, repository, kanál notifikácií
-    │   ├── MainActivity.kt            hostí navigáciu
-    │   ├── data/                      entita, DAO, databáza, repository, ukážkové dáta, generátor
-    │   ├── notifications/             zobrazenie notifikácie, úloha simulácie
-    │   ├── security/                  biometria
-    │   └── ui/                        navigácia, zoznam, detail, spoločné prvky, téma
-    ├── test/                          unit testy
-    └── androidTest/                   test databázy
-```
+| Krok | Obsah | Hotovo, keď | Stav |
+|---|---|---|---|
+| 1 | Gradle wrapper 9.6.0, `libs.versions.toml` s verziami z časti 3, modul `app`, manifest, téma, ikony (D10), `strings.xml` so všetkými textami z časti 7, `MainActivity` a `AppNavigation` s tromi prázdnymi obrazovkami, `robolectric.properties` zatiaľ iba so `sdk=36`. Test `AppNavigationTest`: appka štartuje na „Dnes“ a klepnutie na „História“ otvorí Históriu. | Zelené (`AppNavigationTest`). | otvorený |
+| 2 | Balík `domain`: `Drink`, `HydrationRules`, `Formatters`, `HistoryBuilder`, `ReminderSchedule` a testy `HydrationRulesTest`, `FormattersTest`, `HistoryBuilderTest`, `ReminderScheduleTest`. | Zelené a testy obsahujú všetky príklady z V1 až V5, `goalJustReached` z V6, C1, C2, H1 až H3, P1, P2, `shouldNotify` z P5 a F1 až F4 (doménové časti 1.1b, 1.1c, 1.2c, 1.4b, 2.1b, 3.1b, 4.1a až 4.1c). | otvorený |
+| 3 | Balík `data` (entita, DAO, databáza, oba repozitáre, prevod `DrinkEntry` na `Drink`), `AppContainer` a `PitnyRezimApp` v rozsahu kroku 3 (časť 6), `testutil` (`MutableClock`, `TestApp`) a riadok `application=` v `robolectric.properties`. Testy `DrinkRepositoryTest`, `SettingsRepositoryTest`. | Zelené (1.2b, 1.3a, 3.1a, 4.2a a riadky V7, C3). | otvorený |
+| 4 | Obrazovka Dnes: `TodayViewModel`, `TodayScreen`, `currentDateFlow`, `Haptics`, `VibratorHaptics`, `FakeHaptics`, `haptics` v `AppContainer`, povolenie `VIBRATE`. Testy `TodayViewModelTest`, `TodayScreenTest`. | Zelené (1.1a, 1.1b, 1.1d, 1.2a, 1.2c, 1.3b, 1.4a až 1.4c, 3.1c na obrazovke Dnes). | otvorený |
+| 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` bez pripomienok (prepínač iba ukladá hodnotu). Testy `HistoryScreenTest`, `SettingsScreenTest.goalButtonsLimits`. | Zelené (3.1b, 3.1c v Histórii, 4.1a, 4.1c). | otvorený |
+| 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4). | otvorený |
+| 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | otvorený |
 
-Texty rozhrania sú v `res/values/strings.xml`, nie natvrdo v kóde.
+## 12. Riziká
 
-## 8. Testovanie
-
-- **Unit testy:** generátor žiadostí, formátovanie času a dĺžky.
-- **Test databázy:** `decide` zmení iba čakajúcu žiadosť, zoznamy sú správne zoradené.
-- **Ručne podľa kritérií v SPEC.md** na emulátore. Biometria sa v emulátore nastaví v Nastavenia → Zabezpečenie (PIN a odtlačok) a počas dialógu sa simuluje cez Extended controls → Fingerprint.
-
-## 9. Plán implementácie
-
-Po funkciách, nie všetko naraz. Po každom kroku sa overia kritériá zo SPEC.md a urobí sa commit.
-
-| Krok | Obsah | Funkcie |
+| # | Riziko | Čo s tým |
 |---|---|---|
-| 1 | Projekt v Gradle, téma, navigácia s dvoma prázdnymi obrazovkami, `.gitignore` | – |
-| 2 | Databáza, repository, ukážkové dáta, záložka Čakajúce | 1.1, 3.2 |
-| 3 | Detail žiadosti | 1.2 |
-| 4 | Rozhodnutie zatiaľ bez biometrie, záložka História | 3.1 |
-| 5 | Biometria pred rozhodnutím | 1.3, 1.4 |
-| 6 | Simulácia, notifikácia, otvorenie z notifikácie | 2.1, 2.2, 2.3 |
-
-## 10. Riziká
-
-- **Tvár ako slabá biometria.** Na niektorých telefónoch je odomknutie tvárou zaradené ako slabá biometria a `BIOMETRIC_STRONG` ho nepovolí. Odtlačok prsta funguje všade a prechod na `BIOMETRIC_WEAK` je zmena jednej hodnoty.
-- **Obmedzenia výrobcov.** Niektorí výrobcovia (Xiaomi, Huawei) brzdia úlohy na pozadí, takže notifikácia zo zatvorenej aplikácie môže prísť neskôr. Na predvádzanie je lepší emulátor alebo telefón Pixel.
+| R1 | Kombinácia verzií z časti 3 je overená podľa dokumentácie, ale ešte nie buildom. | Krok 1 ju overí. Ak build zlyhá kvôli verzii, agent sa zastaví a popíše to v reporte. Verzia sa opraví v tomto dokumente, nie potichu v kóde. |
+| R2 | Android môže pripomienku posunúť, najmä v režime šetrenia batérie. | Prijaté v SPEC (do 15 minút). Presné budíky zámerne nepoužívame (D5). |
+| R3 | Ak by bežiaca úloha plánovala ďalšiu s `REPLACE`, zrušila by sama seba. | Pravidlo P4 predpisuje `APPEND_OR_REPLACE` z bežiacej úlohy a `KEEP` inde. |
+| R4 | DataStore smie mať pre jeden súbor iba jednu inštanciu. | V produkcii jedna inštancia v `AppContainer.create`, v testoch nový dočasný súbor pre každý test. |
+| R5 | Pri zmene letného času by jednoduchý výpočet minút mohol posunúť pripomienku o hodinu. | P3: oneskorenie sa počíta cez `ZonedDateTime`. |

@@ -1,0 +1,24 @@
+# Gradle a build
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Lokálne nastavenia
+local.properties
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Systém
+.DS_Store
+Thumbs.db
+
+# Lokálne nastavenia Claude Code
+.claude/settings.local.json

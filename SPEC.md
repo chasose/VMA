@@ -1,120 +1,123 @@
-# SPEC – PAM Approve, verzia 1
+# SPEC – Pitný režim, verzia 1
 
-Špecifikácia požiadaviek. Popisuje, čo aplikácia robí, nie ako je naprogramovaná (to je v [DESIGN.md](DESIGN.md)).
+Čo aplikácia robí a podľa čoho sa pozná, že je hotová. Ako je postavená, opisuje [DESIGN.md](DESIGN.md). Ak si dokumenty v niečom odporujú, platí tento SPEC.
 
 ## Problém
 
-Žiadosť o privilegovaný prístup na server čaká, kým sa schvaľovateľ dostane k počítaču, hoci samotné rozhodnutie trvá pár sekúnd a dalo by sa urobiť v telefóne.
+Ľudia počas dňa zabúdajú piť a večer nevedia povedať, koľko vody v ten deň naozaj vypili.
 
 ## Používatelia a roly
 
-- **Schvaľovateľ** – jediná rola v aplikácii. Vidí čakajúce žiadosti a ich detail, schvaľuje a zamieta ich biometriou, dostáva notifikácie a pozerá históriu.
-
-Žiadateľ aplikáciu nepoužíva. Jeho žiadosti vo verzii 1 nahrádza tlačidlo **Simulovať žiadosť**, ktoré slúži na predvádzanie.
+Jedna rola: **používateľ**. Appku má na svojom telefóne, zapisuje vypitú vodu, nastavuje si cieľ a dostáva pripomienky. Nemá účet ani prihlásenie.
 
 ## Funkcie
 
 Každá funkcia je jedna veta z pohľadu používateľa.
 
-### 1. Žiadosti
+### 1. Dnes
 
-- **1.1** Ako schvaľovateľ vidím zoznam čakajúcich žiadostí s menom žiadateľa, serverom a časom vytvorenia, najnovšie hore.
-- **1.2** Ako schvaľovateľ otvorím žiadosť a vidím jej detail: žiadateľa, server, protokol, požadovanú dĺžku prístupu, dôvod a čas vytvorenia.
-- **1.3** Ako schvaľovateľ schválim žiadosť po overení odtlačkom prsta alebo tvárou.
-- **1.4** Ako schvaľovateľ zamietnem žiadosť po overení odtlačkom prsta alebo tvárou.
+- **1.1** Ako používateľ vidím dnešné množstvo vypitej vody, denný cieľ a percento splnenia.
+- **1.2** Ako používateľ pridám vodu jedným klepnutím na tlačidlo +250 ml alebo +500 ml.
+- **1.3** Ako používateľ vrátim posledný dnešný záznam, keď ho pridám omylom.
+- **1.4** Ako používateľ zistím, že mám splnený denný cieľ, lebo telefón krátko zavibruje a appka to napíše.
 
-### 2. Upozornenia
+### 2. Pripomienky
 
-- **2.1** Ako schvaľovateľ dostanem notifikáciu s vibráciou, keď príde nová žiadosť, aj keď aplikácia nie je otvorená.
-- **2.2** Ako schvaľovateľ klepnem na notifikáciu a otvorí sa detail danej žiadosti.
-- **2.3** Ako schvaľovateľ si pri predvádzaní vytvorím tlačidlom **Simulovať žiadosť** novú náhodnú žiadosť, ktorá príde o 10 sekúnd.
+- **2.1** Ako používateľ dostanem cez deň pripomienku napiť sa, ak ešte nemám splnený cieľ.
+- **2.2** Ako používateľ klepnem na pripomienku a otvorí sa obrazovka Dnes.
+- **2.3** Ako používateľ si pripomienky vypnem alebo zapnem v Nastaveniach.
 
-### 3. História
+### 3. Nastavenia
 
-- **3.1** Ako schvaľovateľ vidím históriu vybavených žiadostí s výsledkom a časom rozhodnutia, najnovšie hore.
-- **3.2** Ako schvaľovateľ vidím po zatvorení a opätovnom otvorení aplikácie rovnaké žiadosti a históriu ako predtým.
+- **3.1** Ako používateľ si nastavím denný cieľ od 1 000 do 4 000 ml.
 
-## Kritériá prijatia
+### 4. História
 
-Hotový testovací plán. Funkcia je hotová, keď sú splnené všetky jej body.
+- **4.1** Ako používateľ vidím posledných 7 dní s množstvom vody a s tým, či bol cieľ splnený.
+- **4.2** Ako používateľ mám po zatvorení appky aj po reštarte telefónu všetky záznamy a nastavenia v rovnakom stave ako predtým.
 
-**1.1 Zoznam čakajúcich žiadostí**
-- [ ] Po prvom spustení sú v zozname 3 ukážkové čakajúce žiadosti.
-- [ ] Každá položka ukazuje meno žiadateľa, server a čas vytvorenia.
-- [ ] Žiadosti sú zoradené od najnovšej.
-- [ ] Keď nie je žiadna čakajúca žiadosť, zobrazí sa text „Žiadne čakajúce žiadosti“.
+## Akceptačné kritériá
 
-**1.2 Detail žiadosti**
-- [ ] Klepnutie na položku otvorí detail so všetkými poliami: žiadateľ, server, protokol, dĺžka prístupu, dôvod, čas vytvorenia.
-- [ ] Detail čakajúcej žiadosti má tlačidlá Schváliť a Zamietnuť.
-- [ ] Detail vybavenej žiadosti tlačidlá nemá a ukazuje výsledok a čas rozhodnutia.
-- [ ] Tlačidlo späť vráti používateľa na zoznam.
+Ak nie je napísané inak, cieľ je 2 000 ml a pripomienky sú zapnuté. Texty v úvodzovkách musia byť v appke presne takto.
 
-**1.3 Schválenie**
-- [ ] Stlačenie Schváliť zobrazí systémový dialóg biometrie.
-- [ ] Po úspešnom overení detail ukáže stav „Schválená“ a čas rozhodnutia, tlačidlá zmiznú a žiadosť sa presunie zo zoznamu čakajúcich do histórie.
-- [ ] Po zrušení dialógu alebo neúspešnom overení ostane žiadosť čakajúca.
-- [ ] Ak telefón nemá nastavenú biometriu, aplikácia zobrazí hlásenie a žiadosť sa nezmení.
+**1.1 Dnešný stav**
+- **1.1a** Pri prvom spustení obrazovka Dnes ukáže „0 ml“ a „z 2 000 ml (0 %)“.
+- **1.1b** Dnes sú záznamy 250 ml a 500 ml. Obrazovka ukáže „750 ml“ a „z 2 000 ml (37 %)“.
+- **1.1c** Záznam zo včera z 23:59 sa do dnešného súčtu nepočíta, záznam z dnešnej 00:00 sa počíta.
+- **1.1d** Keď je appka otvorená cez polnoc, obrazovka Dnes ukáže „0 ml“ najneskôr 1 minútu po polnoci.
 
-**1.4 Zamietnutie**
-- [ ] Rovnaké body ako pri 1.3, len s tlačidlom Zamietnuť a výsledným stavom „Zamietnutá“.
+**1.2 Pridanie vody**
+- **1.2a** Dnes je 750 ml. Po stlačení „+250 ml“ obrazovka ukáže „1 000 ml“ a „z 2 000 ml (50 %)“.
+- **1.2b** Po stlačení „+500 ml“ pribudne presne jeden záznam s množstvom 500 ml a časom stlačenia.
+- **1.2c** Dnes je 2 500 ml. Obrazovka ukáže „z 2 000 ml (125 %)“ a ukazovateľ priebehu je plný.
 
-**2.1 Notifikácia**
-- [ ] Na Androide 13 a novšom sa aplikácia pri prvom spustení opýta na povolenie notifikácií.
-- [ ] Pri novej žiadosti sa zobrazí notifikácia „Nová žiadosť o prístup“ s textom „<žiadateľ> → <server>“ a telefón zavibruje.
-- [ ] Notifikácia príde aj vtedy, keď je aplikácia na pozadí alebo zatvorená zo zoznamu posledných aplikácií.
-- [ ] Ak sú notifikácie zakázané, nová žiadosť sa aj tak objaví v zozname.
+**1.3 Vrátenie záznamu**
+- **1.3a** Dnes sú záznamy 250 ml z 8:00 a 500 ml z 9:00. Po stlačení „Vrátiť posledný“ ostane „250 ml“.
+- **1.3b** Keď dnes nie je žiadny záznam, tlačidlo „Vrátiť posledný“ je neaktívne, aj keď existujú záznamy zo včera.
 
-**2.2 Otvorenie z notifikácie**
-- [ ] Klepnutie na notifikáciu otvorí detail tej istej žiadosti a tlačidlo späť vedie na zoznam.
-- [ ] Ak bola žiadosť medzitým vybavená, detail ukáže výsledok bez tlačidiel.
-- [ ] Po rozhodnutí o žiadosti jej notifikácia zmizne.
+**1.4 Splnený cieľ**
+- **1.4a** Dnes je 1 750 ml. Po stlačení „+250 ml“ telefón raz zavibruje na 300 ms a zobrazí sa „Denný cieľ splnený“.
+- **1.4b** Dnes je 2 000 ml. Po stlačení „+250 ml“ telefón nezavibruje, lebo cieľ už bol splnený.
+- **1.4c** Dnes je 2 000 ml. Po vrátení záznamu 250 ml text „Denný cieľ splnený“ zmizne. Po ďalšom „+250 ml“ telefón znova zavibruje.
 
-**2.3 Simulácia**
-- [ ] Na zozname čakajúcich žiadostí je tlačidlo Simulovať žiadosť.
-- [ ] Po stlačení sa zobrazí hlásenie „Žiadosť príde o 10 s“ a o 10 sekúnd sa v zozname objaví nová žiadosť s náhodným žiadateľom, serverom a dôvodom.
-- [ ] Tlačidlo sa dá stlačiť opakovane a každá žiadosť má vlastnú notifikáciu.
+**2.1 Pripomienka**
+- **2.1a** Je 9:30 a dnes je 500 ml. O 10:00, najneskôr o 10:15, príde notifikácia s nadpisom „Čas napiť sa“ a textom „Dnes zatiaľ 500 z 2 000 ml.“
+- **2.1b** Pripomienky chodia o 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00. Po 20:00 je ďalšia nasledujúci deň o 10:00.
+- **2.1c** Keď je dnešný cieľ splnený, v čase pripomienky žiadna notifikácia nepríde.
+- **2.1d** Pripomienky chodia aj po zatvorení appky a po reštarte telefónu.
+- **2.1e** Nová pripomienka nahradí predošlú, takže v lište je vždy najviac jedna.
 
-**3.1 História**
-- [ ] Záložka História ukazuje vybavené žiadosti s výsledkom a časom rozhodnutia, najnovšie hore.
-- [ ] Klepnutie na položku histórie otvorí jej detail bez tlačidiel.
-- [ ] Keď je história prázdna, zobrazí sa text „Zatiaľ žiadne vybavené žiadosti“.
+**2.2 Otvorenie z pripomienky**
+- **2.2a** Klepnutie na pripomienku otvorí appku na obrazovke Dnes a pripomienka z lišty zmizne.
 
-**3.2 Uchovanie dát**
-- [ ] Po zatvorení a opätovnom spustení aplikácie sú čakajúce žiadosti aj história nezmenené.
-- [ ] Ukážkové žiadosti sa pri ďalšom spustení nevytvoria znova.
+**2.3 Zapnutie a vypnutie**
+- **2.3a** Po vypnutí prepínača „Pripomienky“ nepríde žiadna pripomienka, kým ho používateľ znova nezapne.
+- **2.3b** Na Androide 13 a novšom sa appka pri prvom spustení opýta na povolenie notifikácií.
+- **2.3c** Keď sú notifikácie pre appku v systéme zakázané a pripomienky sú zapnuté, v Nastaveniach je text „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“
+
+**3.1 Denný cieľ**
+- **3.1a** Pri prvom spustení je cieľ 2 000 ml.
+- **3.1b** Tlačidlá mínus a plus menia cieľ po 250 ml. Pri 1 000 ml je mínus neaktívne, pri 4 000 ml je plus neaktívne.
+- **3.1c** Zmena cieľa sa hneď prejaví na obrazovke Dnes aj v Histórii a telefón pri nej nezavibruje.
+
+**4.1 História**
+- **4.1a** História má presne 7 riadkov, dnes a 6 predošlých dní, najnovší hore. Prvé dva riadky sú „Dnes“ a „Včera“, ostatné majú tvar ako „Po 7. 12.“.
+- **4.1b** Deň bez záznamu má „0 ml“.
+- **4.1c** Deň, ktorého súčet je aspoň taký ako aktuálny cieľ, má označenie „Splnené“.
+
+**4.2 Uloženie dát**
+- **4.2a** Po zatvorení appky a po reštarte telefónu sú záznamy, cieľ aj nastavenie pripomienok rovnaké ako predtým.
 
 ## Obmedzenia
 
-- Platforma: Android 8.0 (API 26) a novší, telefón aj emulátor.
-- Technológie: Kotlin a Jetpack Compose.
+- Android 8.0 (API 26) a novší, telefón aj emulátor.
+- Kotlin a Jetpack Compose.
 - Jazyk rozhrania: slovenčina.
-- Bez internetu: všetky dáta sú uložené lokálne v telefóne a aplikácia nepotrebuje sieť.
-- Časy sa zobrazujú v miestnom časovom pásme telefónu.
+- Appka nepotrebuje internet ani účet, všetky dáta sú iba v telefóne.
+- Čas a dátum sa riadia časovým pásmom telefónu.
 
 ## Mimo rozsahu (vo verzii 1 úmyselne nie)
 
-- Napojenie na server, midPoint alebo Guacamole.
-- Push notifikácie cez Firebase.
-- Prihlasovanie, viac účtov, viac schvaľovateľov pre jednu žiadosť.
-- Vytváranie žiadostí žiadateľmi.
-- Zmena alebo vrátenie rozhodnutia.
-- Expirácia žiadostí, dôvod zamietnutia.
-- Ukončovanie aktívnych relácií, GPS, párovanie cez QR kód.
-- iOS.
+- Vlastné množstvo a iné nápoje ako voda.
+- Výpočet cieľa podľa váhy alebo športu.
+- Účet, cloud, synchronizácia, export dát.
+- História dlhšia ako 7 dní, grafy.
+- Tlačidlo „+250 ml“ priamo v notifikácii, widget, hodinky.
+- iOS a iné jazyky ako slovenčina.
 
 ## Rozhodnuté otázky
 
 | Otázka | Rozhodnutie |
 |---|---|
-| Vyžaduje biometriu aj zamietnutie? | Áno, rovnako ako schválenie. |
-| Dá sa biometria nahradiť PIN kódom telefónu? | Nie. Bez nastavenej biometrie sa o žiadosti rozhodnúť nedá. |
-| Dá sa rozhodnutie vrátiť? | Nie, rozhodnutie je konečné. |
-| Odkiaľ prichádzajú žiadosti? | Z lokálneho simulátora. Pri prvom spustení sú v aplikácii 3 ukážkové žiadosti. |
-| Prečo simulácia čaká 10 sekúnd? | Aby sa dalo odísť z aplikácie a ukázať, že notifikácia príde aj na pozadí. |
-| Čo sa stane po rozhodnutí? | Používateľ ostane na detaile, ktorý ukáže výsledok. Späť vedie na zoznam. |
+| Kedy začína nový deň? | O 00:00 podľa času v telefóne. Deň je kalendárny deň od 00:00 do 23:59. |
+| Ako sa zaokrúhľuje percento? | Nadol na celé číslo. 750 z 2 000 ml je 37 %. Percento môže byť nad 100. |
+| Kedy chodia pripomienky? | V pevných časoch 10, 12, 14, 16, 18 a 20 hodín. Nie podľa času posledného pohára, aby boli predvídateľné. |
+| Musí pripomienka prísť presne na minútu? | Nie. Android ich kvôli šetreniu batérie môže posunúť, oneskorenie do 15 minút je v poriadku. |
+| S akým cieľom sa porovnáva história? | S aktuálnym cieľom. Cieľ sa k jednotlivým dňom neukladá. |
+| Ktoré záznamy sa dajú vrátiť? | Iba dnešné, vždy ten najnovší. Opakovaným stláčaním sa vracajú ďalšie dnešné záznamy. |
+| Kedy telefón zavibruje? | Iba keď pridanie vody posunie dnešný súčet z menej ako cieľ na cieľ alebo viac. Zmena cieľa ani vrátenie záznamu nevibrujú. |
+| Aké množstvá sa dajú pridať? | Iba 250 ml a 500 ml. |
 
 ## Otvorené otázky
 
-- Predpisuje vyučujúci technológiu, alebo je Kotlin s Jetpack Compose v poriadku?
-- Stačí predvádzať na emulátore (biometria sa tam simuluje), alebo treba ukázať aplikáciu na fyzickom telefóne?
+Žiadne.
