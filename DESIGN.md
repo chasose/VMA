@@ -27,7 +27,7 @@ Verzie sú pevné. Agent nesmie meniť verziu ani pridať knižnicu, ktorá tu n
 
 | Čo | Verzia |
 |---|---|
-| JDK | 21 (JetBrains Runtime z Android Studia), kód sa prekladá pre Java 17 |
+| JDK | 25 (JetBrains Runtime z Android Studia 2026.2.3), kód sa prekladá pre Java 17 |
 | Gradle (wrapper) | 9.6.0 |
 | Android Gradle Plugin | 9.5.3 (Kotlin je zabudovaný v AGP, plugin `org.jetbrains.kotlin.android` sa nepoužíva) |
 | Kotlin (`org.jetbrains.kotlin:kotlin-gradle-plugin` a plugin `org.jetbrains.kotlin.plugin.compose`) | 2.4.21 |
@@ -361,7 +361,7 @@ Riadky s pomlčkou sú pravidlá bez vlastného kritéria v SPEC, ktoré treba o
 
 ### 9.3 Ručná kontrola na emulátore
 
-Emulátor Pixel s Androidom 16 (API 36), nainštalované cez `./gradlew installDebug`.
+Emulátor Pixel s API 36 alebo novším (vytvorí sa v Android Studiu cez Device Manager), appka sa nainštaluje cez `./gradlew installDebug`.
 
 Ručnú kontrolu robí človek po kroku 7. Agenti body nezaškrtávajú, v reporte ich uvedú ako čakajúce na človeka. Poradie je dôležité, pripomienky sa kontrolujú skôr, ako je cieľ splnený.
 

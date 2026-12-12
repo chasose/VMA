@@ -5,7 +5,7 @@ Android appka na sledovanie pitného režimu. Čo má robiť, je v [SPEC.md](SPE
 ## Prostredie
 
 - Windows 11. Agent používa Git Bash (`./gradlew`), v PowerShelli sa píše `.\gradlew.bat`.
-- JDK 21 z Android Studia: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`.
+- JDK 25 z Android Studia: `JAVA_HOME=C:\Program Files\Android\Android Studio\jbr`.
 - Android SDK: `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`. Cesta je aj v `local.properties` (`sdk.dir`), ktorý sa necommituje.
 - Ak v repozitári ešte nie je `gradlew`, vytvorí sa raz: stiahnuť `https://services.gradle.org/distributions/gradle-9.6.0-bin.zip` do dočasného priečinka mimo repozitára a spustiť `gradle wrapper --gradle-version 9.6.0`.
 
