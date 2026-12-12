@@ -257,13 +257,13 @@ class HistoryViewModel(drinks: DrinkRepository, settings: SettingsRepository, cl
 }
 
 data class SettingsUiState(val goalMl: Int, val canDecrease: Boolean, val canIncrease: Boolean, val remindersEnabled: Boolean, val showNotificationsWarning: Boolean)
-class SettingsViewModel(settings: SettingsRepository, scheduler: ReminderScheduler, notifier: ReminderNotifier) : ViewModel() {
+class SettingsViewModel(settings: SettingsRepository, drinks: DrinkRepository, scheduler: ReminderScheduler, notifier: ReminderNotifier, clock: Clock) : ViewModel() {
     val state: StateFlow<SettingsUiState>
     fun decreaseGoal()
     fun increaseGoal()
     fun setRemindersEnabled(enabled: Boolean)      // true: scheduleNext(KEEP), false: cancel()
     fun refreshNotificationsWarning()              // P9, volá sa pri ON_RESUME
-    fun sendTestReminder()                         // iba v debug buildoch, notifier.show s aktuálnymi hodnotami
+    fun sendTestReminder()                         // iba v debug buildoch, notifier.show(dnešný súčet z drinks podľa clock, cieľ)
 }
 
 @Composable fun TodayScreen(viewModel: TodayViewModel)
@@ -271,7 +271,7 @@ class SettingsViewModel(settings: SettingsRepository, scheduler: ReminderSchedul
 @Composable fun SettingsScreen(viewModel: SettingsViewModel)
 ```
 
-`AppContainer` a `PitnyRezimApp` rastú po krokoch z časti 11: krok 3 zavedie `clock`, `database`, `dataStore` a oba repozitáre, krok 4 pridá `haptics`, krok 6 pridá `notifier`, `reminderScheduler` a `Configuration.Provider` (D9), krok 7 pridá `scheduleRemindersOnStart()`. Podobne `SettingsViewModel` má v kroku 5 iba parameter `settings` a parametre `scheduler` a `notifier` dostane v kroku 7. Výsledok po kroku 7 musí presne zodpovedať signatúram vyššie.
+`AppContainer` a `PitnyRezimApp` rastú po krokoch z časti 11: krok 3 zavedie `clock`, `database`, `dataStore` a oba repozitáre, krok 4 pridá `haptics`, krok 6 pridá `notifier`, `reminderScheduler` a `Configuration.Provider` (D9), krok 7 pridá `scheduleRemindersOnStart()`. Podobne `SettingsViewModel` má v kroku 5 iba parameter `settings` a parametre `drinks`, `scheduler`, `notifier` a `clock` dostane v kroku 7. Výsledok po kroku 7 musí presne zodpovedať signatúram vyššie.
 
 ViewModely sa vytvárajú cez `viewModelFactory` z `AppContainer`. Po kroku 7 `PitnyRezimApp.onCreate` nastaví `container = createContainer()`, zavolá `notifier.ensureChannel()` a potom `scheduleRemindersOnStart()`. V testoch je `scheduleRemindersOnStart()` prázdne, aby štart appky nenaplánoval úlohu, ktorú test nečaká.
 
