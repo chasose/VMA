@@ -32,7 +32,7 @@ Verzie sú pevné. Agent nesmie meniť verziu ani pridať knižnicu, ktorá tu n
 | Android Gradle Plugin | 9.5.3 (Kotlin je zabudovaný v AGP, plugin `org.jetbrains.kotlin.android` sa nepoužíva) |
 | Kotlin (`org.jetbrains.kotlin:kotlin-gradle-plugin` a plugin `org.jetbrains.kotlin.plugin.compose`) | 2.4.21 |
 | KSP (`com.google.devtools.ksp`) | 2.3.14 |
-| compileSdk, targetSdk, minSdk | 36, 36, 26 |
+| compileSdk, targetSdk, minSdk | 37.2, 36, 26. Knižnice z tohto zoznamu vyžadujú compileSdk aspoň 37.1. V Gradle: `compileSdk { version = release(37) { minorApiLevel = 2 } }`. |
 | Compose BOM | 2026.11.01: `androidx.compose.ui:ui`, `androidx.compose.material3:material3`, testovacie `androidx.compose.ui:ui-test-junit4` a `debugImplementation androidx.compose.ui:ui-test-manifest` |
 | androidx.core:core-ktx | 1.19.1 |
 | androidx.activity:activity-compose | 1.13.0 |
@@ -412,7 +412,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 
 | # | Riziko | Čo s tým |
 |---|---|---|
-| R1 | Kombinácia verzií z časti 3 je overená podľa dokumentácie, ale ešte nie buildom. | Krok 1 ju overí. Ak build zlyhá kvôli verzii, agent sa zastaví a popíše to v reporte. Verzia sa opraví v tomto dokumente, nie potichu v kóde. |
+| R1 | Kombinácia verzií z časti 3 bola overená iba podľa dokumentácie. Prvý build v kroku 1 ukázal, že Compose 1.13, core 1.19 a navigation 2.10 nejdú s compileSdk 36. | compileSdk sa zvýšil na 37.2, targetSdk a SDK pre testy ostali 36. Ak build zlyhá kvôli ďalšej verzii, agent sa zastaví a popíše to v reporte. Verzia sa opraví v tomto dokumente, nie potichu v kóde. |
 | R2 | Android môže pripomienku posunúť, najmä v režime šetrenia batérie. | Prijaté v SPEC (do 15 minút). Presné budíky zámerne nepoužívame (D5). |
 | R3 | Ak by bežiaca úloha plánovala ďalšiu s `REPLACE`, zrušila by sama seba. | Pravidlo P4 predpisuje `APPEND_OR_REPLACE` z bežiacej úlohy a `KEEP` inde. |
 | R4 | DataStore smie mať pre jeden súbor iba jednu inštanciu. | V produkcii jedna inštancia v `AppContainer.create`, v testoch nový dočasný súbor pre každý test. |
