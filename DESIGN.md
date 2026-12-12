@@ -76,7 +76,7 @@ Index na `createdAt`. Databáza sa volá `pitny_rezim.db`, verzia 1, bez exportu
 Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená kalendárny deň v časovom pásme z `Clock`.
 
 **Výpočty (V)**
-- **V1** Deň začína o 00:00:00.000 a končí tesne pred 00:00 nasledujúceho dňa. Záznam patrí do dňa podľa `createdAt` prepočítaného do časového pásma hodín.
+- **V1** Deň začína o 00:00:00.000 a končí tesne pred 00:00 nasledujúceho dňa. Záznam patrí do dňa podľa `createdAt` prepočítaného do časového pásma hodín. Deň nemusí mať 24 hodín: 25. 10. 2026 má v `Europe/Bratislava` 25 hodín a pitie o 23:30 v ten deň patrí ešte do 25. 10.
 - **V2** Súčet dňa je súčet `amountMl` všetkých záznamov toho dňa.
 - **V3** Percento = súčet × 100 / cieľ, celočíselné delenie (zaokrúhlenie nadol). Môže byť nad 100.
 - **V4** Ukazovateľ priebehu = súčet / cieľ, najviac 1,0.
@@ -87,7 +87,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **V9** Obrazovka Dnes zisťuje aktuálny dátum každých 60 sekúnd. Keď sa dátum zmení, prepočíta súčet pre nový deň.
 
 **Cieľ (C)**
-- **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml.
+- **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml. Neplatné sú napríklad 750 (pod hranicou), 900 a 1 100 (nie sú násobkom 250) a 4 250 (nad hranicou).
 - **C2** Mínus a plus menia cieľ o 250 ml. Mínus je neaktívne pri 1 000 ml, plus pri 4 000 ml.
 - **C3** `SettingsRepository.setDailyGoalMl` s neplatnou hodnotou vyhodí `IllegalArgumentException`.
 
@@ -111,8 +111,8 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 **Formáty (F)**
 - **F1** Číslo sa píše s obyčajnou medzerou (U+0020) medzi tisíckami a pred jednotkou: `1 250 ml`, `0 ml`. Nepoužíva sa formátovanie podľa `Locale`, lebo slovenský formát vkladá nezalomiteľnú medzeru a texty by sa nezhodovali so SPEC.
 - **F2** Riadok pod súčtom: `z {cieľ} ml ({percento} %)` s jednou obyčajnou medzerou medzi každou časťou, napríklad „z 2 000 ml (37 %)“.
-- **F3** Dátum v histórii: skratka dňa (Po, Ut, St, Št, Pi, So, Ne), medzera, `d. M.`, napríklad „Po 7. 12.“.
-- **F4** Text pripomienky: `Dnes zatiaľ {súčet} z {cieľ} ml.`, napríklad „Dnes zatiaľ 500 z 2 000 ml.“.
+- **F3** Dátum v histórii: skratka dňa (Po, Ut, St, Št, Pi, So, Ne), medzera, `d. M.`, napríklad „Po 7. 12.“. Deň ani mesiac sa nedopĺňajú nulou: 4. 1. 2027 je „Po 4. 1.“.
+- **F4** Text pripomienky: `Dnes zatiaľ {súčet} z {cieľ} ml.`, napríklad „Dnes zatiaľ 500 z 2 000 ml.“. Obe čísla sa píšu podľa F1: „Dnes zatiaľ 1 500 z 2 000 ml.“.
 
 **Keď niečo nejde podľa plánu**
 
@@ -355,7 +355,7 @@ A = automatický test, R = ručná kontrola.
 | 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` | A |
 | 4.2a | D2 | `DrinkRepositoryTest.dataSurvivesReopen` (súbor DB), `SettingsRepositoryTest.valuesSurviveReopen`, ručne reštart | A, R |
 | – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`) | A |
-| – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (900, 1100 a 4250 vyhodia výnimku) | A |
+| – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
 | – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
 | – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate` | A |
 
