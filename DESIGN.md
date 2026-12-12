@@ -167,6 +167,7 @@ object ReminderSchedule {
     val SLOTS: List<LocalTime>                                                     // P1
     fun nextSlotAfter(now: LocalDateTime): LocalDateTime                           // P2
     fun shouldNotify(enabled: Boolean, todayTotalMl: Int, goalMl: Int): Boolean    // P5
+    fun isOnTime(now: LocalDateTime): Boolean   // P5: najviac 60 min po niektorom čase z P1 (10:00 až 11:00 áno, 11:01 nie, 0:40 nie)
 }
 
 // data
@@ -361,7 +362,7 @@ A = automatický test, R = ručná kontrola.
 | – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
 | – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
 | – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate`, `ReminderWorkerTest.rerunDoesNotDuplicateChain` (druhý beh tej istej úlohy nepridá ďalšiu čakajúcu úlohu) | A |
-| – | P5 | `ReminderWorkerTest.lateRunDoesNotNotify` (beh o 0:40 nič nezobrazí a naplánuje 10:00), `ReminderWorkerTest.runWithinHourAfterSlotNotifies` (beh o 20:59 zobrazí pripomienku) | A |
+| – | P5 | `ReminderScheduleTest.isOnTime` (9:59 nie, 10:00 áno, 11:00 áno, 11:01 nie, 20:59 áno, 0:40 nie), `ReminderWorkerTest.lateRunDoesNotNotify` (beh o 0:40 nič nezobrazí a naplánuje 10:00), `ReminderWorkerTest.runWithinHourAfterSlotNotifies` (beh o 20:59 zobrazí pripomienku) | A |
 | – | P10 | `ReminderWorkerTest.noNotificationWhenDisabledInSystem` (notifikácie vypnuté v systéme, nič sa nezobrazí) | A |
 | – | P11 | `ReminderWorkerTest.exceptionStillSchedulesNext` | A |
 
