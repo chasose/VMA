@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pitný režim</string>
+
+    <!-- Spodná lišta -->
+    <string name="nav_today">Dnes</string>
+    <string name="nav_history">História</string>
+    <string name="nav_settings">Nastavenia</string>
+
+    <!-- Dnes -->
+    <string name="add_250">+250 ml</string>
+    <string name="add_500">+500 ml</string>
+    <string name="undo_last">Vrátiť posledný</string>
+    <string name="goal_reached">Denný cieľ splnený</string>
+
+    <!-- História -->
+    <string name="history_goal_met">Splnené</string>
+
+    <!-- Nastavenia -->
+    <string name="settings_daily_goal">Denný cieľ</string>
+    <string name="settings_decrease_goal">Znížiť cieľ</string>
+    <string name="settings_increase_goal">Zvýšiť cieľ</string>
+    <string name="settings_reminders">Pripomienky</string>
+    <string name="settings_reminders_description">Každé 2 hodiny od 10:00 do 20:00</string>
+    <string name="settings_notifications_warning">Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.</string>
+    <string name="settings_send_test_reminder">Poslať pripomienku teraz</string>
+
+    <!-- Notifikácia -->
+    <string name="notification_channel_name">Pripomienky pitia</string>
+    <string name="notification_title">Čas napiť sa</string>
+</resources>
