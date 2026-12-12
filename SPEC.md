@@ -123,7 +123,7 @@ Ak nie je napísané inak, cieľ je 2 000 ml a pripomienky sú zapnuté. Texty v
 - Iné nápoje ako voda (káva, čaj).
 - Výpočet cieľa podľa váhy alebo športu.
 - Účet, cloud, synchronizácia, export dát.
-- História a graf dlhšie ako 7 dní, štatistiky.
+- História, graf a štatistiky dlhšie ako 7 dní.
 - Widget na ploche, hodinky.
 - iOS a iné jazyky ako slovenčina.
 

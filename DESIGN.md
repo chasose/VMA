@@ -89,7 +89,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne. Rozhoduje čas, nie poradie vloženia: po zázname 500 ml o 9:00 a zázname 250 ml s časom 8:00 (hodiny v telefóne posunuté späť) sa zmaže 500 ml z 9:00.
 - **V8** Pridať sa dá celé číslo od 50 do 1 000 ml (`HydrationRules.isValidAmount`). Tlačidlá dávajú 250 a 500 ml, pripomienka 250 ml. Iná hodnota v `DrinkRepository.add` vyhodí `IllegalArgumentException`. Príklady: 50, 330 a 1 000 sú platné, 0, 49, 1 001 a -250 nie.
 - **V9** Obrazovky Dnes a História kontrolujú dátum a časové pásmo hodín každých 60 sekúnd a hneď po návrate do popredia. Keď sa zmení dátum alebo pásmo, súčty sa prepočítajú. `currentDateFlow` vydá dátum hneď pri začatí zberu a potom pri každej zmene dátumu alebo `clock.zone`. Pri zmene pásma môže vydať rovnaký dátum znova, čo ViewModel berie ako pokyn prepočítať. ViewModely zdieľajú stav cez `SharingStarted.WhileSubscribed()` (bez oneskorenia) a obrazovky ho zbierajú cez `collectAsStateWithLifecycle()`. Keď appka zmizne z obrazovky (aj pri zamknutí telefónu), zber hneď skončí a na pozadí nič netiká. Po návrate sa zber spustí znova a `currentDateFlow` hneď vydá aktuálny dátum, takže po odomknutí po polnoci je súčet hneď nový. Dátum sa počíta cez `clock.instant().atZone(clock.zone).toLocalDate()` alebo `LocalDate.now(clock)`, lebo `LocalDate.ofInstant` je až od API 34.
-- **V10** Text z poľa „Množstvo v ml“ sa prevedie cez `HydrationRules.parseCustomAmount`: medzery na začiatku a na konci sa ignorujú, potom smú byť iba číslice (najviac 4) a hodnota musí spĺňať V8. Inak je výsledok `null`. Príklady: „330“ dáva 330, „ 50 “ dáva 50, „0330“ dáva 330. Prázdny text, „49“, „1001“, „abc“, „3,5“, „-100“, „1 000“ a „00330“ dávajú `null`. Pri `null` je „Pridať“ neaktívne. Text „Zadaj číslo od 50 do 1 000.“ sa ukáže iba pri neprázdnom poli.
+- **V10** Text z poľa „Množstvo v ml“ sa prevedie cez `HydrationRules.parseCustomAmount`: všetky medzery sa odstránia (aj medzi číslicami), potom smú ostať iba znaky `0` až `9` (nie `isDigit`, ten prijme aj číslice iných písiem), číslo sa prevedie cez `toIntOrNull` a musí spĺňať V8. Inak je výsledok `null`. Príklady: „330“ dáva 330, „ 50 “ dáva 50, „0330“ dáva 330, „1 000“ dáva 1 000. Prázdny text, „49“, „1001“, „abc“, „3,5“, „-100“ a „99999999999“ (pretečenie) dávajú `null`. Pri `null` je „Pridať“ neaktívne. Text „Zadaj číslo od 50 do 1 000.“ sa ukáže iba pri neprázdnom poli.
 
 **Cieľ (C)**
 - **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml. Neplatné sú napríklad 750 (pod hranicou), 900 a 1 100 (nie sú násobkom 250) a 4 250 (nad hranicou).
@@ -104,9 +104,9 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 **Graf (G)**
 - **G1** Graf má 7 stĺpcov pre tie isté dni ako História (H1), ale najstarší je vľavo a dnes vpravo. Pod stĺpcom je skratka dňa podľa F5.
 - **G2** Vrch grafu je väčšie z dvoch čísel: aktuálny cieľ a najväčší súčet dňa v grafe. Príklady: cieľ 2 000 a najväčší deň 1 500 dávajú 2 000, cieľ 2 000 a najväčší deň 3 000 dávajú 3 000.
-- **G3** Výška stĺpca je súčet dňa / vrch grafu, výška čiary cieľa je cieľ / vrch grafu, vždy 0 až 1. Príklady pri vrchu 2 000: 1 500 dáva 0,75 a 0 dáva 0. Pri vrchu 3 000: 3 000 dáva 1 a cieľ 2 000 dáva 0,667 (tolerancia 0,001).
-- **G4** Kresliaca plocha grafu je 160 dp vysoká, popisy dní sú pod ňou. Stĺpec dňa so splneným cieľom (H2) má farbu `colorScheme.primary`, ostatné `colorScheme.primary` s priehľadnosťou 0,35. Čiara cieľa je 2 dp hrubá, má farbu `colorScheme.onSurfaceVariant` a je nad stĺpcami.
-- **G5** Každý stĺpec má `testTag = "chart_bar"` a popis pre čítačku podľa F6. Stĺpec dňa s 0 ml má nulovú výšku, ale v strome prvkov ostáva, aby mal graf vždy 7 popisov.
+- **G3** Výška výplne stĺpca je súčet dňa / vrch grafu, výška čiary cieľa je cieľ / vrch grafu, vždy 0 až 1. Príklady pri vrchu 2 000: 1 500 dáva 0,75 a 0 dáva 0. Pri vrchu 3 000: 3 000 dáva 1 a cieľ 2 000 dáva 0,667 (tolerancia 0,001).
+- **G4** Kresliaca plocha grafu je 160 dp vysoká a má `testTag = "history_chart"`. Popisy dní sú pod ňou, mimo nej. Výplň stĺpca dňa so splneným cieľom (H2) má farbu `colorScheme.primary`, ostatné `colorScheme.primary` s priehľadnosťou 0,35. Čiara cieľa (`testTag = "chart_goal_line"`) je 2 dp hrubá, má farbu `colorScheme.onSurfaceVariant` a je nad stĺpcami. Jej horný okraj je vo výške cieľ / vrch × 160 dp nad spodkom plochy a čiara ide odtiaľ 2 dp nadol, takže pri cieli na vrchu je celá v ploche.
+- **G5** Každý deň má v grafe stĺpec na celú výšku plochy (160 dp, `testTag = "chart_day"`) s popisom pre čítačku podľa F6. V ňom je pri spodku farebná výplň (`testTag = "chart_bar"`) s výškou podľa G3. Popis je na celom stĺpci, nie na výplni, lebo prvok s nulovou výškou čítačka vynechá. Výplň dňa s 0 ml má výšku 0 a v strome prvkov ostáva.
 
 **Pripomienky (P)**
 - **P1** Časy pripomienok sú 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00 miestneho času.
@@ -121,7 +121,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **P10** `ReminderNotifier.show` pred zobrazením overí `areNotificationsEnabled()` a na Androide 13+ aj povolenie `POST_NOTIFICATIONS` (`ContextCompat.checkSelfPermission`). Bez nich nič nezobrazí. Vďaka tomu lint nehlási `MissingPermission`. Testy notifikácií si povolenie udelia cez `ShadowApplication.grantPermissions`.
 - **P11** Ak kontrola alebo zobrazenie notifikácie v `ReminderWorker.doWork` vyhodí výnimku, úloha zapíše varovanie do logu (`Log.w`), aj tak naplánuje ďalší čas (ak sú pripomienky zapnuté) a vráti `Result.success()`, aby sa reťazec pripomienok nezastavil.
 - **P12** Pripomienka má akciu „+250 ml“ s ikonou `ic_add`. Akcia je `PendingIntent.getBroadcast` s `requestCode` 1, `FLAG_UPDATE_CURRENT` a `FLAG_IMMUTABLE` a s explicitným intentom na `AddWaterReceiver` s akciou `AddWaterReceiver.ACTION_ADD_250`. Receiver je v manifeste s `android:exported="false"`, takže ho iná appka nespustí.
-- **P13** `AddWaterReceiver` pri akcii `ACTION_ADD_250` zavolá `goAsync()`, na pozadí (`Dispatchers.IO`) spustí `container.quickAdd.addFromReminder()` a nakoniec vždy `finish()`. Iné akcie ignoruje. `QuickAdd.addFromReminder` pridá 250 ml s časom z hodín a potom zruší notifikáciu 1001 (`ReminderNotifier.cancel`). Nevibruje (SPEC, rozhodnuté otázky). Ak zápis vyhodí výnimku, notifikácia ostane, receiver zapíše `Log.w` a appka nespadne.
+- **P13** `AddWaterReceiver` pri akcii `ACTION_ADD_250` zavolá `goAsync()` a spustí `CoroutineScope(Dispatchers.IO).launch { try { container.quickAdd.addFromReminder() } catch (e: Exception) { Log.w("AddWaterReceiver", …) } finally { pending.finish() } }`. Iné akcie ignoruje a `goAsync()` pri nich nevolá. `QuickAdd.addFromReminder` pridá 250 ml s časom z hodín a potom zruší notifikáciu 1001 (`ReminderNotifier.cancel`). Nevibruje (SPEC, rozhodnuté otázky). Ak zápis vyhodí výnimku, notifikácia ostane, receiver zapíše varovanie a appka nespadne. Text akcie je existujúci reťazec `add_250`.
 
 **Formáty (F)**
 - **F1** Číslo sa píše s obyčajnou medzerou (U+0020) medzi tisíckami a pred jednotkou: `1 250 ml`, `0 ml`. Nepoužíva sa formátovanie podľa `Locale`, lebo slovenský formát vkladá nezalomiteľnú medzeru a texty by sa nezhodovali so SPEC.
@@ -142,6 +142,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 | Android odloží pripomienku o hodiny (úsporný režim) | Neskorý beh nič nezobrazí a iba naplánuje ďalší čas, takže v noci nič nepríde (P5). |
 | Appka sa prvýkrát spustí po 20:00 | Prvá pripomienka príde nasledujúci deň o 10:00 (P2). |
 | Používateľ klepne na „+250 ml“ v pripomienke, keď je appka otvorená | Obrazovka Dnes sa obnoví sama, lebo záznamy číta z databázy ako `Flow`. Telefón nezavibruje ani pri splnení cieľa (P13). |
+| Dvojité klepnutie na „+250 ml“ v pripomienke | Ak druhé klepnutie príde skôr, ako pripomienka zmizne, vzniknú dva záznamy. Omyl sa dá vrátiť v appke (V7). |
 | Na „+250 ml“ v pripomienke sa klepne až po polnoci | 250 ml sa pridá k novému dňu, záznam má čas klepnutia (SPEC 2.4c). |
 | V poli „Množstvo v ml“ je text, ktorý nie je platné číslo | „Pridať“ je neaktívne a pod poľom je upozornenie (V10). |
 | Otočenie telefónu pri otvorenom okne „Iné množstvo“ | Okno ostane otvorené aj so zadaným textom (`rememberSaveable`). |
@@ -327,8 +328,8 @@ ViewModely sa vytvárajú cez `viewModelFactory` z `AppContainer`. Po kroku 7 `P
 | Obrazovka | Obsah |
 |---|---|
 | Dnes (štart) | Súčet podľa F1 veľkým písmom, pod ním riadok podľa F2, ukazovateľ priebehu (`testTag = "progress"`), tlačidlá „+250 ml“ a „+500 ml“, pod nimi tlačidlo „Iné množstvo“ (`OutlinedButton`), textové tlačidlo „Vrátiť posledný“. Pri splnenom cieli text „Denný cieľ splnený“. |
-| Okno „Iné množstvo“ | `AlertDialog` s nadpisom „Iné množstvo“, pole „Množstvo v ml“ (`OutlinedTextField`, číselná klávesnica, jeden riadok, `testTag = "custom_amount_field"`), pod ním pri neplatnom texte „Zadaj číslo od 50 do 1 000.“ (V10), tlačidlá „Pridať“ a „Zrušiť“. Otvorenie okna aj text poľa prežijú otočenie (`rememberSaveable`). |
-| História | Navrchu graf (`WeekChart`, `testTag = "history_chart"`, čiara cieľa `testTag = "chart_goal_line"`) podľa G1 až G5. Pod ním 7 riadkov (`testTag = "history_row"`), v každom názov dňa (H3), súčet (F1) a pri splnenom cieli „Splnené“. |
+| Okno „Iné množstvo“ | `AlertDialog` s nadpisom „Iné množstvo“, pole „Množstvo v ml“ (`OutlinedTextField`, číselná klávesnica, jeden riadok, `testTag = "custom_amount_field"`), pod ním pri neplatnom texte pevný text „Zadaj číslo od 50 do 1 000.“ zo `strings.xml` (V10), tlačidlá „Pridať“ a „Zrušiť“. Otvorenie okna aj text poľa prežijú otočenie (`rememberSaveable`). |
+| História | Navrchu graf `WeekChart` podľa G1 až G5 (tagy `history_chart`, `chart_day`, `chart_bar`, `chart_goal_line`). Pod ním 7 riadkov (`testTag = "history_row"`), v každom názov dňa (H3), súčet (F1) a pri splnenom cieli „Splnené“. |
 | Nastavenia | „Denný cieľ“ s hodnotou (F1) medzi ikonami mínus (popis „Znížiť cieľ“) a plus (popis „Zvýšiť cieľ“). Prepínač „Pripomienky“ s popisom „Každé 2 hodiny od 10:00 do 20:00“. Podľa P9 text „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“ Iba v debug builde tlačidlo „Poslať pripomienku teraz“. |
 | Pripomienka (notifikácia) | Nadpis „Čas napiť sa“, text podľa F4, akcia „+250 ml“ (P12). |
 
@@ -391,7 +392,7 @@ A = automatický test, R = ručná kontrola.
 | 1.4a | V5, V6 | `TodayScreenTest.reachingGoalVibratesOnceAndShowsText` (FakeHaptics = 1), ručne text na emulátore (9.3) | A, R |
 | 1.4b | V6 | `HydrationRulesTest.goalJustReached`, `TodayViewModelTest.noVibrationWhenAlreadyMet`, `TodayViewModelTest.fastDoubleAddVibratesOnce` (dve `add(500)` naraz pri 1 500 ml, FakeHaptics = 1), `TodayViewModelTest.vibratesAtCustomGoal` (cieľ 3 000 ml: pri 2 000 ml nevibruje, pri 3 000 ml raz) | A |
 | 1.4c | V5, V6 | `TodayViewModelTest.undoBelowGoalThenAddVibratesAgain` | A |
-| 1.5a | – | `TodayScreenTest.customAmountDialogOpens` („Iné množstvo“ otvorí okno s nadpisom, poľom a tlačidlami „Pridať“ a „Zrušiť“) | A |
+| 1.5a | – | `TodayScreenTest.customAmountDialogOpens` („Iné množstvo“ otvorí okno s nadpisom, poľom a tlačidlami „Pridať“ a „Zrušiť“; nadpis sa hľadá cez `hasText("Iné množstvo") and hasAnyAncestor(isDialog())`, lebo rovnaký text má aj tlačidlo) | A |
 | 1.5b | V8, V10 | `HydrationRulesTest.parseCustomAmount` (všetky príklady z V10), `TodayScreenTest.customAmountAdds` (750 ml, zadané 330, „1 080 ml“ a „z 2 000 ml (54 %)“, okno je zavreté) | A |
 | 1.5c | V8, V10 | `HydrationRulesTest.isValidAmount` (príklady z V8), `TodayScreenTest.customAmountInvalidDisablesAdd` (prázdne pole bez upozornenia, „49“, „1001“ a „abc“ s upozornením, „Pridať“ vždy neaktívne) | A |
 | 1.5d | – | `TodayScreenTest.customAmountCancelAddsNothing` | A |
@@ -405,8 +406,8 @@ A = automatický test, R = ručná kontrola.
 | 2.3a | P5, P6 | `SettingsScreenTest.switchOffCancelsWork`, `ReminderWorkerTest.disabledDoesNothing` | A |
 | 2.3b | P8 | `MainActivityTest.asksForPermissionOnlyOnFreshStart` (bez povolenia: nové spustenie sa spýta, obnovenie po otočení nie), ručne na emulátore s Androidom 13+ | A, R |
 | 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled`, `SettingsScreenTest.warningRefreshesOnResume` (notifikácie vypnuté v systéme počas otvorených Nastavení, po návrate do popredia sa upozornenie zobrazí, po zapnutí zmizne) | A |
-| 2.4a | P12, P13 | `ReminderWorkerTest.reminderHasAdd250Action` (akcia „+250 ml“, `PendingIntent` na broadcast s `FLAG_IMMUTABLE`, cieľ `AddWaterReceiver`, akcia `ACTION_ADD_250`), `QuickAddTest.addsOneEntryAndCancelsReminder` (500 ml, po `addFromReminder` 750 ml, jeden nový záznam 250 ml s časom z hodín, notifikácia 1001 zmizla), `AddWaterReceiverTest.broadcastAddsWater` (broadcast s `ACTION_ADD_250` pridá 250 ml, iná akcia nič), ručne klepnutie v lište | A, R |
-| 2.4b | P13 | `QuickAddTest.reachingGoalDoesNotVibrate` (1 750 ml, po `addFromReminder` 2 000 ml a FakeHaptics = 0) | A |
+| 2.4a | P12, P13 | `ReminderWorkerTest.reminderHasAdd250Action` (akcia „+250 ml“, `PendingIntent` na broadcast s `FLAG_IMMUTABLE`, cieľ `AddWaterReceiver`, akcia `ACTION_ADD_250`), `QuickAddTest.addsOneEntryAndCancelsReminder` (500 ml, po `addFromReminder` 750 ml, jeden nový záznam 250 ml s časom z hodín, notifikácia 1001 zmizla), `AddWaterReceiverTest.broadcastAddsWater` (pri 500 ml sa zobrazí pripomienka cez `notifier.show`, test zavolá `notification.actions[0].actionIntent.send()`, potom `shadowOf(getMainLooper()).idle()` a počká na `finish()`: inštanciu receivera nájde v `shadowOf(app).registeredReceivers` a čaká na `Shadow.extract<ShadowBroadcastPendingResult>(shadowOf(receiver).originalPendingResult).future.get(10, SECONDS)`; súčet je 750 ml a notifikácia 1001 zmizla. Intent na `AddWaterReceiver` s inou akciou: `wentAsync()` je false a súčet sa nezmení.), ručne klepnutie v lište | A, R |
+| 2.4b | P13 | `AddWaterReceiverTest.reachingGoalDoesNotVibrate` (1 750 ml, po broadcaste z akcie pripomienky 2 000 ml a FakeHaptics = 0) | A |
 | 2.4c | P13, V1 | `QuickAddTest.afterMidnightAddsToNewDay` (hodiny 13. 12. 0:10, súčet 13. 12. je 250 ml, súčet 12. 12. sa nezmení) | A |
 | – | 4.2 | `SettingsRepositoryTest.corruptFileFallsBackToDefaults` (súbor s nezmyselným obsahom, `settingsDataStore` vráti 2 000 ml a zapnuté pripomienky) | A |
 | 3.1a | C1 | `SettingsRepositoryTest.defaults` | A |
@@ -416,10 +417,10 @@ A = automatický test, R = ručná kontrola.
 | 4.1b | H1 | `HistoryBuilderTest.emptyDayIsZero` | A |
 | 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` („Splnené“ je presne v riadkoch dní so splneným cieľom) | A |
 | 4.2a | D2 | `DrinkRepositoryTest.dataSurvivesReopen` (súbor DB), `SettingsRepositoryTest.valuesSurviveReopen`, ručne reštart | A, R |
-| 4.3a | G1, F5 | `HistoryScreenTest.chartHasSevenBarsOldestFirst` (7 prvkov `chart_bar` zoradených zľava doprava od najstaršieho dňa „Ne 6. 12.“ po „Dnes“, pod nimi skratky „Ne“ až „So“), `FormattersTest.shortDayName` | A |
-| 4.3b, 4.3c | G2, G3, G4 | `HistoryChartTest.scaleMaxMl` a `HistoryChartTest.fraction` (príklady z G2 a G3), `HistoryScreenTest.chartBarHeightsFollowTotals` (cieľ 2 000 ml, dni 3 000 a 1 500 ml: stĺpec 3 000 ml má 160 dp, stĺpec 1 500 ml 80 dp, deň s 0 ml 0 dp, čiara cieľa je dve tretiny výšky od spodku, tolerancia 1 dp) | A |
+| 4.3a | G1, G5, F5 | `HistoryScreenTest.chartHasSevenBarsOldestFirst` (7 prvkov `chart_day` zoradených zľava doprava, popisy od najstaršieho dňa „Ne 6. 12.: …“ po „Dnes: …“, pod nimi skratky „Ne“ až „So“), `FormattersTest.shortDayName` | A |
+| 4.3b, 4.3c | G2, G3, G4 | `HistoryChartTest.scaleMaxMl` a `HistoryChartTest.fraction` (príklady z G2 a G3), `HistoryScreenTest.chartBarHeightsFollowTotals` (plocha `history_chart` má 160 dp; cieľ 2 000 ml, dni 3 000 a 1 500 ml: výplň `chart_bar` dňa s 3 000 ml má 160 dp, s 1 500 ml 80 dp, s 0 ml 0 dp; horný okraj `chart_goal_line` je 53,3 dp pod vrchom plochy, teda v dvoch tretinách výšky od spodku; tolerancia 1 dp) | A |
 | 4.3d | G4, H2 | Ručne pohľad na graf (9.3), farbu Robolectric spoľahlivo neoverí | R |
-| 4.3e | G5, F6 | `FormattersTest.chartDescription` (príklady z F6), `HistoryScreenTest.chartDescriptionsMarkGoalMet` („, splnené“ je presne pri dňoch so splneným cieľom a po zmene cieľa sa popisy zmenia) | A |
+| 4.3e | G5, F6 | `FormattersTest.chartDescription` (príklady z F6), `HistoryScreenTest.chartDescriptionsMarkGoalMet` (popisy prvkov `chart_day`: „, splnené“ je presne pri dňoch so splneným cieľom a po zmene cieľa sa popisy zmenia) | A |
 | – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`), `DrinkRepositoryTest.undoUsesCreatedAtNotInsertOrder` (príklad z V7) | A |
 | – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
 | – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
@@ -427,7 +428,7 @@ A = automatický test, R = ručná kontrola.
 | – | P5 | `ReminderScheduleTest.isOnTime` (9:59 nie, 10:00 áno, 11:00 áno, 11:01 nie, 20:59 áno, 0:40 nie), `ReminderWorkerTest.lateRunDoesNotNotify` (beh o 0:40 nič nezobrazí a naplánuje 10:00), `ReminderWorkerTest.runWithinHourAfterSlotNotifies` (beh o 20:59 zobrazí pripomienku) | A |
 | – | P10 | `ReminderWorkerTest.noNotificationWhenDisabledInSystem` (notifikácie vypnuté v systéme, nič sa nezobrazí) | A |
 | – | P11 | `ReminderWorkerTest.exceptionStillSchedulesNext` | A |
-| – | P13 | `QuickAddTest.failureKeepsReminder` (keď zápis zlyhá, výnimka sa vyhodí a notifikácia 1001 ostane), `AddWaterReceiverTest.failureDoesNotCrash` (receiver výnimku zachytí a zavolá `finish()`) | A |
+| – | P13 | `QuickAddTest.failureKeepsReminder` (`QuickAdd` nad `DrinkRepository` s falošným `DrinkEntryDao`, ktorého `insert` vyhodí výnimku: výnimka sa vyhodí a notifikácia 1001 ostane), `AddWaterReceiverTest.failureDoesNotCrash` (test nastaví `app.container` na nový `AppContainer` s hodinami, ktoré pri `instant()` aj `millis()` vyhodia výnimku, ostatné parametre zo starého kontajnera; po broadcaste počká na `finish()`, `ShadowLog` má pod tagom `AddWaterReceiver` varovanie a notifikácia 1001 ostala) | A |
 
 Riadky s pomlčkou sú pravidlá bez vlastného kritéria v SPEC, ktoré treba otestovať, lebo sa v nich ľahko urobí chyba.
 
@@ -443,9 +444,9 @@ Ručnú kontrolu robí človek po kroku 7 (a znova po krokoch 8 a 11 pre posledn
 - [ ] Nastaviť čas na 11:55, reštartovať emulátor a appku neotvárať. Do 12:15 podľa hodín emulátora príde ďalšia pripomienka (2.1d). Potom appku otvoriť, ostalo 250 ml (4.2a).
 - [ ] Pridať vodu po cieľ. Zobrazí sa „Denný cieľ splnený“ (1.4a). Vibráciu emulátor nevie prehrať, tú overuje automatický test cez `FakeHaptics`.
 - [ ] Odinštalovať appku, nainštalovať znova a spustiť. Keď sa zobrazí dialóg povolenia, otočiť emulátor. Dialóg sa nezdvojí. Odmietnuť a znova otočiť, nový dialóg sa neukáže (P8). Potom v systémových nastaveniach vypnúť notifikácie appky a vrátiť sa do Nastavení. Zobrazí sa upozornenie „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“ (2.3c).
-- [ ] Na obrazovke Dnes klepnúť na „Iné množstvo“, zadať 330 a „Pridať“. Súčet stúpne o 330 ml. Znova otvoriť okno a zadať „abc“: „Pridať“ je neaktívne a pod poľom je upozornenie (1.5).
-- [ ] V systémových nastaveniach znova povoliť notifikácie appky. V Nastaveniach stlačiť „Poslať pripomienku teraz“ (debug build) a v lište klepnúť na „+250 ml“. Appka sa neotvorí, pripomienka zmizne a po otvorení appky je súčet o 250 ml vyšší (2.4a).
-- [ ] Otvoriť Históriu. Graf má 7 stĺpcov, dnes vpravo, čiara cieľa je viditeľná a stĺpce dní so splneným cieľom sú tmavšie ako ostatné (4.3).
+- [ ] Na obrazovke Dnes klepnúť na „Iné množstvo“, zadať 330 a otočiť emulátor: okno aj text ostanú. Stlačiť „Pridať“, súčet stúpne o 330 ml. Znova otvoriť okno a zadať 1001: „Pridať“ je neaktívne a pod poľom je upozornenie (1.5c).
+- [ ] V systémových nastaveniach znova povoliť notifikácie appky. V Nastaveniach stlačiť „Poslať pripomienku teraz“ (debug build), appku dať na pozadie (Domov) a v lište klepnúť na „+250 ml“. Ostane plocha a pripomienka zmizne. Po otvorení appky je súčet o 250 ml vyšší (2.4a).
+- [ ] Otvoriť Históriu. Graf má 7 stĺpcov, dnes vpravo, čiara cieľa je viditeľná a dnešný stĺpec je svetlý. Na obrazovke Dnes pridať vodu po cieľ a vrátiť sa do Histórie: dnešný stĺpec stmavne a pri „Dnes“ je „Splnené“ (4.3d).
 
 ### 9.4 Čo testy nedokazujú
 
@@ -456,6 +457,7 @@ Ručnú kontrolu robí človek po kroku 7 (a znova po krokoch 8 a 11 pre posledn
 - Plánovanie pri štarte appky (P4) automatický test nepokrýva, lebo `TestApp` ho vypína. Overuje ho ručná kontrola 9.3, druhý bod.
 - Niektorí výrobcovia (Xiaomi, Huawei) obmedzujú úlohy na pozadí viac ako čistý Android.
 - Robolectric neoverí farby stĺpcov grafu ani to, že akcia „+250 ml“ v skutočnej lište neotvorí appku. Oboje overuje ručná kontrola 9.3.
+- Testy Compose vidia aj prvky s nulovou veľkosťou, TalkBack nie. Preto je popis pre čítačku na celom stĺpci, nie na výplni (G5).
 
 ## 10. Príkazy
 
@@ -488,8 +490,8 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 | 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, `Log.w` v P11 a silnejší `ReminderWorkerTest.rerunDoesNotDuplicateChain` (9.2), prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | hotový, čaká ručná kontrola 9.3 |
 | 8 | Vylepšenia po kontrole kroku 7: P8 iba pri novom spustení aktivity, ochrana pred poškodeným súborom nastavení cez `AppContainer.settingsDataStore` (použije ho `create` aj `TestApp`), test obnovenia upozornenia P9 pri návrate. Testy `MainActivityTest.asksForPermissionOnlyOnFreshStart`, `SettingsScreenTest.warningRefreshesOnResume`, `SettingsRepositoryTest.corruptFileFallsBackToDefaults`. | Zelené (2.3b, 2.3c a riadok 4.2). | hotový, čaká ručná kontrola 9.3 |
 | 9 | Vlastné množstvo: `MIN_AMOUNT_ML`, `MAX_AMOUNT_ML`, `isValidAmount` a `parseCustomAmount` v `HydrationRules` (V8, V10), kontrola v `DrinkRepository.add` podľa nového V8, `CustomAmountDialog` a tlačidlo „Iné množstvo“ na obrazovke Dnes, nové texty v `strings.xml`. `DrinkRepositoryTest.addRejectsOtherAmounts` sa upraví na príklady z nového V8. Testy z riadkov 1.5a až 1.5e. | Zelené (1.2b, 1.5a až 1.5e). | otvorený |
-| 10 | Pridanie z pripomienky: akcia „+250 ml“ v `ReminderNotifier.show` a `ReminderNotifier.cancel` (P12), `QuickAdd` a `quickAdd` v `AppContainer`, `AddWaterReceiver` a jeho zápis v manifeste (P13), text akcie v `strings.xml`. Testy z riadkov 2.4a až 2.4c a P13. | Zelené (2.4a až 2.4c, riadok P13). | otvorený |
-| 11 | Graf v Histórii: `HistoryChart` (G2, G3), `Formatters.shortDayName` a `chartDescription` (F5, F6), `HistoryUiState` a `HistoryViewModel.state` namiesto `days` (časť 6), `WeekChart` nad zoznamom dní (G1, G4, G5, D11). Testy z riadkov 4.3a, 4.3b, 4.3c a 4.3e. Existujúce testy Histórie ostanú zelené vrátane `lastRowReachableInLandscape`. | Zelené (4.3a až 4.3c, 4.3e). Potom človek prejde nové body ručnej kontroly 9.3. | otvorený |
+| 10 | Pridanie z pripomienky: akcia „+250 ml“ v `ReminderNotifier.show` (P12), `ReminderNotifier.cancel`, `QuickAdd` a `quickAdd` v `AppContainer`, `AddWaterReceiver` a jeho zápis v manifeste (P13). Text akcie je existujúci reťazec `add_250`. Testy z riadkov 2.4a až 2.4c a P13. | Zelené (2.4a až 2.4c, riadok P13). | otvorený |
+| 11 | Graf v Histórii: `HistoryChart` (G2, G3), `Formatters.shortDayName` a `chartDescription` (F5, F6), `HistoryUiState` a `HistoryViewModel.state` namiesto `days` (časť 6), `WeekChart` nad zoznamom dní (G1, G4, G5, D11). Testy z riadkov 4.3a, 4.3b, 4.3c a 4.3e. `HistoryViewModelTest` sa prepíše z `days` na `state` (zber cez `vm.state.collect {}`, čítanie cez `state.value.days`), čo overuje, ostáva. Existujúce testy Histórie ostanú zelené vrátane `lastRowReachableInLandscape`. | Zelené (4.3a až 4.3c, 4.3e). Potom človek prejde nové body ručnej kontroly 9.3. | otvorený |
 
 ## 12. Riziká
 
