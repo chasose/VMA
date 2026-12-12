@@ -100,13 +100,14 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **P1** Časy pripomienok sú 10:00, 12:00, 14:00, 16:00, 18:00 a 20:00 miestneho času.
 - **P2** Najbližší čas je prvý čas z P1, ktorý je ostro po aktuálnom čase. Po 20:00 je to 10:00 nasledujúceho dňa. Príklady: 9:30 dáva 10:00, 10:00 dáva 12:00, 20:00 dáva 10:00 ďalší deň, 0:30 dáva 10:00 v ten istý deň.
 - **P3** Oneskorenie úlohy sa počíta cez `ZonedDateTime` v časovom pásme hodín, aby bolo správne aj pri zmene letného času.
-- **P4** Úloha má jedinečný názov `reminder`. Pri štarte appky a pri zapnutí prepínača sa plánuje s `ExistingWorkPolicy.KEEP`. Z bežiacej úlohy sa ďalšia plánuje s `ExistingWorkPolicy.APPEND_OR_REPLACE`, aby nezrušila samu seba.
-- **P5** Keď úloha dobehne: ak sú pripomienky vypnuté, neurobí nič a ďalšiu nenaplánuje. Inak notifikáciu zobrazí iba vtedy, keď dnešný súčet < cieľ, a potom vždy naplánuje ďalšiu.
+- **P4** Úloha má jedinečný názov `reminder`. Pri štarte appky a pri zapnutí prepínača sa plánuje s `ExistingWorkPolicy.KEEP`. Z bežiacej úlohy sa ďalšia plánuje s `ExistingWorkPolicy.APPEND_OR_REPLACE`, aby nezrušila samu seba. Bežiaca úloha ďalšiu naplánuje iba vtedy, ak v reťazci `reminder` ešte nečaká iná úloha (stav `ENQUEUED` alebo `BLOCKED`). Keď Android úlohu spustí znova po tom, ako už ďalšiu naplánovala, druhý reťazec nevznikne.
+- **P5** Keď úloha dobehne: ak sú pripomienky vypnuté, neurobí nič a ďalšiu nenaplánuje. Inak notifikáciu zobrazí iba vtedy, keď dnešný súčet < cieľ a úloha beží najneskôr 60 minút po niektorom čase z P1 (napríklad 20:00 až 21:00), a potom vždy naplánuje ďalšiu. Beh odložený Androidom ďalej (napríklad z 20:00 na 0:40) nič nezobrazí, iba naplánuje ďalší čas. Cieľ sa vždy číta z nastavení.
 - **P6** Vypnutie prepínača zruší úlohu `reminder` (`cancelUniqueWork`).
 - **P7** Notifikácia má ID 1001 (nová nahradí starú), kanál `reminders` s názvom „Pripomienky pitia“ a predvolenou dôležitosťou, malú ikonu `ic_water_drop`, nadpis „Čas napiť sa“, text podľa F4, `setAutoCancel(true)` a po klepnutí otvorí `MainActivity` na obrazovke Dnes.
 - **P8** Na Androide 13+ sa pri každom spustení `MainActivity` vypýta povolenie `POST_NOTIFICATIONS`, ak ho appka nemá. Systém po dvoch odmietnutiach dialóg sám prestane ukazovať. SPEC 2.3b preto sľubuje iba otázku pri prvom spustení.
 - **P9** Text upozornenia v Nastaveniach sa zobrazí, keď sú pripomienky zapnuté a `NotificationManagerCompat.areNotificationsEnabled()` vráti false. Kontroluje sa pri každom návrate na obrazovku (`ON_RESUME`).
 - **P10** `ReminderNotifier.show` pred zobrazením overí `areNotificationsEnabled()` a na Androide 13+ aj povolenie `POST_NOTIFICATIONS` (`ContextCompat.checkSelfPermission`). Bez nich nič nezobrazí. Vďaka tomu lint nehlási `MissingPermission`. Testy notifikácií si povolenie udelia cez `ShadowApplication.grantPermissions`.
+- **P11** Ak kontrola alebo zobrazenie notifikácie v `ReminderWorker.doWork` vyhodí výnimku, úloha aj tak naplánuje ďalší čas (ak sú pripomienky zapnuté) a vráti `Result.success()`, aby sa reťazec pripomienok nezastavil.
 
 **Formáty (F)**
 - **F1** Číslo sa píše s obyčajnou medzerou (U+0020) medzi tisíckami a pred jednotkou: `1 250 ml`, `0 ml`. Nepoužíva sa formátovanie podľa `Locale`, lebo slovenský formát vkladá nezalomiteľnú medzeru a texty by sa nezhodovali so SPEC.
@@ -121,7 +122,8 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 | Notifikácie sú zakázané alebo povolenie odmietnuté | Appka funguje ďalej, pripomienky sa nezobrazia (P10) a Nastavenia ukážu upozornenie (P9). |
 | Rýchle dvojité klepnutie na „+250 ml“ | Vzniknú dva záznamy, každé klepnutie je jeden pohár. Vibrácia nastane najviac raz (V6). Omyl sa dá vrátiť (V7). |
 | Používateľ zmení čas alebo časové pásmo v telefóne | Súčty sa prepočítajú podľa nového času do 60 sekúnd (V1, V9). Najbližšia už naplánovaná pripomienka sa môže posunúť, ďalšie sa plánujú podľa nového času (P2). |
-| Systém ukončí appku počas behu pripomienky | WorkManager úlohu spustí znova. Notifikácia má stále ID 1001, takže sa nezdvojí (P7). |
+| Systém ukončí appku počas behu pripomienky | WorkManager úlohu spustí znova. Notifikácia má stále ID 1001, takže sa nezdvojí (P7), a ďalší čas sa nenaplánuje druhýkrát (P4). |
+| Android odloží pripomienku o hodiny (úsporný režim) | Neskorý beh nič nezobrazí a iba naplánuje ďalší čas, takže v noci nič nepríde (P5). |
 | Appka sa prvýkrát spustí po 20:00 | Prvá pripomienka príde nasledujúci deň o 10:00 (P2). |
 
 ## 6. Rozhrania
@@ -339,12 +341,12 @@ A = automatický test, R = ručná kontrola.
 | 1.4a | V5, V6 | `TodayScreenTest.reachingGoalVibratesOnceAndShowsText` (FakeHaptics = 1), ručne text na emulátore (9.3) | A, R |
 | 1.4b | V6 | `HydrationRulesTest.goalJustReached`, `TodayViewModelTest.noVibrationWhenAlreadyMet`, `TodayViewModelTest.fastDoubleAddVibratesOnce` (dve `add(500)` naraz pri 1 500 ml, FakeHaptics = 1), `TodayViewModelTest.vibratesAtCustomGoal` (cieľ 3 000 ml: pri 2 000 ml nevibruje, pri 3 000 ml raz) | A |
 | 1.4c | V5, V6 | `TodayViewModelTest.undoBelowGoalThenAddVibratesAgain` | A |
-| 2.1a | P2, P5, P7, P10, F4 | `ReminderSchedulerTest.schedulesNextSlotDelay` (9:30 dáva 30 min), `ReminderWorkerTest.postsReminderBelowGoal`, ručne skutočné doručenie | A, R |
+| 2.1a | P2, P5, P7, P10, F4 | `ReminderSchedulerTest.schedulesNextSlotDelay` (9:30 dáva 30 min), `ReminderWorkerTest.postsReminderBelowGoal`, `ReminderWorkerTest.usesCurrentGoal` (cieľ 3 000 ml, vypité 2 500 ml, text „Dnes zatiaľ 2 500 z 3 000 ml.“), ručne skutočné doručenie | A, R |
 | 2.1b | P1, P2 | `ReminderScheduleTest.nextSlotAfter` (príklady z P2) | A |
 | 2.1c | P5 | `ReminderWorkerTest.noReminderWhenGoalMet` | A |
 | 2.1d | D5 | Ručne: reštart emulátora a čakanie na najbližší čas | R |
 | 2.1e | P7 | `ReminderWorkerTest.secondReminderReplacesFirst` (jedna notifikácia s ID 1001) | A |
-| 2.2a | P7 | `ReminderWorkerTest.contentIntentOpensMainActivity`, ručne klepnutie | A, R |
+| 2.2a | P7 | `ReminderWorkerTest.contentIntentOpensMainActivity` (cieľ `MainActivity`, príznaky `FLAG_ACTIVITY_NEW_TASK` a `FLAG_ACTIVITY_CLEAR_TOP`, `PendingIntent` s `FLAG_IMMUTABLE`), ručne klepnutie | A, R |
 | 2.3a | P5, P6 | `SettingsScreenTest.switchOffCancelsWork`, `ReminderWorkerTest.disabledDoesNothing` | A |
 | 2.3b | P8 | Ručne na emulátore s Androidom 13+ | R |
 | 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled` | A |
@@ -358,7 +360,10 @@ A = automatický test, R = ručná kontrola.
 | – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`), `DrinkRepositoryTest.undoUsesCreatedAtNotInsertOrder` (príklad z V7) | A |
 | – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
 | – | P3 | `ReminderSchedulerTest.delayAcrossDstChange` (25. 10. 2026 1:30 v `Europe/Bratislava` dáva 9 h 30 min, nie 8 h 30 min) | A |
-| – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate` | A |
+| – | P4 | `ReminderWorkerTest.schedulesNextWithoutCancellingItself` (po dobehnutí čaká v poradí úloha `reminder` na ďalší čas), `ReminderSchedulerTest.keepDoesNotDuplicate`, `ReminderWorkerTest.rerunDoesNotDuplicateChain` (druhý beh tej istej úlohy nepridá ďalšiu čakajúcu úlohu) | A |
+| – | P5 | `ReminderWorkerTest.lateRunDoesNotNotify` (beh o 0:40 nič nezobrazí a naplánuje 10:00), `ReminderWorkerTest.runWithinHourAfterSlotNotifies` (beh o 20:59 zobrazí pripomienku) | A |
+| – | P10 | `ReminderWorkerTest.noNotificationWhenDisabledInSystem` (notifikácie vypnuté v systéme, nič sa nezobrazí) | A |
+| – | P11 | `ReminderWorkerTest.exceptionStillSchedulesNext` | A |
 
 Riadky s pomlčkou sú pravidlá bez vlastného kritéria v SPEC, ktoré treba otestovať, lebo sa v nich ľahko urobí chyba.
 
@@ -410,7 +415,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 | 3 | Balík `data` (entita, DAO, databáza, oba repozitáre, prevod `DrinkEntry` na `Drink`), `android:allowBackup="false"` v manifeste (D2), `AppContainer` a `PitnyRezimApp` v rozsahu kroku 3 (časť 6), `testutil` (`MutableClock`, `TestApp`) a riadok `application=` v `robolectric.properties`. Testy `DrinkRepositoryTest`, `SettingsRepositoryTest`. | Zelené (1.1c v `DrinkRepositoryTest`, 1.2b, 1.3a, 3.1a, 4.2a a riadky V7, C3). | otvorený |
 | 4 | Obrazovka Dnes: `TodayViewModel`, `TodayScreen` (koreň s `testTag` `screen_today`), `enableEdgeToEdge()` v `MainActivity` (časť 7), `currentDateFlow`, `Haptics`, `VibratorHaptics`, `FakeHaptics`, `haptics` v `AppContainer`, povolenie `VIBRATE`. Testy `TodayViewModelTest`, `TodayScreenTest`. | Zelené (1.1a, 1.1b, 1.1d, 1.2a, 1.2c, 1.3b, 1.4a až 1.4c, 3.1c na obrazovke Dnes). | otvorený |
 | 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Posúvanie obsahu podľa časti 7 (aj na obrazovke Dnes). Testy `HistoryScreenTest`, `HistoryViewModelTest`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps`. | Zelené (1.1d v Histórii, 3.1b, 3.1c v Histórii, 4.1a, 4.1c). | otvorený |
-| 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4). | otvorený |
+| 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4, P5, P10, P11). | otvorený |
 | 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | otvorený |
 
 ## 12. Riziká
