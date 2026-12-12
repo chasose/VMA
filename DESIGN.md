@@ -84,7 +84,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **V6** Vibrácia nastane iba pri pridaní vody, a to vtedy, keď súčet pred pridaním < cieľ a súčet po pridaní ≥ cieľ. Trvá 300 ms (`VibrationEffect.createOneShot(300, DEFAULT_AMPLITUDE)`). `TodayViewModel.add` vykonáva pridania postupne cez `Mutex` a súčet pred pridaním číta z databázy, takže ani rýchle dvojité klepnutie nezavibruje dvakrát.
 - **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne. Rozhoduje čas, nie poradie vloženia: po zázname 500 ml o 9:00 a zázname 250 ml s časom 8:00 (hodiny v telefóne posunuté späť) sa zmaže 500 ml z 9:00.
 - **V8** Pridať sa dá iba 250 alebo 500 ml. Iná hodnota v `DrinkRepository.add` vyhodí `IllegalArgumentException`.
-- **V9** Obrazovka Dnes zisťuje aktuálny dátum každých 60 sekúnd. Keď sa dátum zmení, prepočíta súčet pre nový deň.
+- **V9** Obrazovky Dnes a História kontrolujú dátum a časové pásmo hodín každých 60 sekúnd a hneď po návrate do popredia. Keď sa zmení dátum alebo pásmo, súčty sa prepočítajú. `currentDateFlow` vydá dátum hneď pri začatí zberu a potom pri každej zmene dátumu alebo `clock.zone`. Pri zmene pásma môže vydať rovnaký dátum znova, čo ViewModel berie ako pokyn prepočítať. ViewModely zdieľajú stav cez `SharingStarted.WhileSubscribed(5_000)` a obrazovky ho zbierajú cez `collectAsStateWithLifecycle()`. Na pozadí teda nič netiká a po návrate (aj po odomknutí telefónu po polnoci) sa dátum overí hneď.
 
 **Cieľ (C)**
 - **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml. Neplatné sú napríklad 750 (pod hranicou), 900 a 1 100 (nie sú násobkom 250) a 4 250 (nad hranicou).
@@ -318,6 +318,7 @@ app/src/test/java/sk/vma/pitnyrezim/
 - Unit testy (JUnit 4) pre všetko v `domain`. Každý príklad uvedený v pravidlách časti 5 je povinný testovací prípad.
 - Robolectric testy pre Room, DataStore, WorkManager, notifikácie a obrazovky v Compose (`createComposeRule`). Bežia bez emulátora príkazom z časti 10.
 - Testy obrazoviek používajú skutočné ViewModely nad kontajnerom z `TestApp`, nie falošné dáta.
+- Testy vibrácie kontrolujú `FakeHaptics` až po tom, ako `add` celé dobehne (počkajú na všetky úlohy vo `viewModelScope` alebo na nečinnosť dispečera), nie hneď, keď sa na obrazovke zmení súčet.
 - Ručná kontrola na emulátore iba pre veci, ktoré Robolectric nedokáže (9.3).
 
 ### 9.2 Kritériá a testy
@@ -329,14 +330,14 @@ A = automatický test, R = ručná kontrola.
 | 1.1a | V2, V3, F1, F2 | `TodayScreenTest.firstLaunchShowsZero` | A |
 | 1.1b | V2, V3 | `HydrationRulesTest.percentRoundsDown` (750, 2000 dáva 37), `TodayScreenTest.showsTodayTotal` | A |
 | 1.1c | V1 | `HydrationRulesTest.dayBoundary` (23:59 včera nie, 00:00 dnes áno), `DrinkRepositoryTest.totalUsesClockZone` (záznam 12. 12. 00:00 v `Europe/Bratislava` patrí do 12. 12., záznam 11. 12. 23:59 nie) | A |
-| 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0) | A |
+| 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0), `TodayViewModelTest.newSubscriberSeesCurrentDate` (hodiny posunuté za polnoc bez tiknutia, nový odberateľ hneď vidí súčet 0), `TodayViewModelTest.recomputesOnZoneChange` (rovnaký dátum, iné pásmo hodín, súčet podľa nového pásma) | A |
 | 1.2a | V2 | `TodayScreenTest.add250UpdatesTotal` | A |
 | 1.2b | V8 | `DrinkRepositoryTest.addStoresOneEntryWithClockTime` (+500 ml dáva jeden záznam 500 ml s časom z hodín), `DrinkRepositoryTest.addRejectsOtherAmounts` | A |
 | 1.2c | V3, V4 | `HydrationRulesTest.percentOver100AndProgressCapped`, `TodayScreenTest.progressFullOverGoal` | A |
 | 1.3a | V7 | `DrinkRepositoryTest.undoRemovesNewestOfDay` | A |
 | 1.3b | V7 | `TodayScreenTest.undoDisabledWithoutTodayEntries` | A |
 | 1.4a | V5, V6 | `TodayScreenTest.reachingGoalVibratesOnceAndShowsText` (FakeHaptics = 1), ručne text na emulátore (9.3) | A, R |
-| 1.4b | V6 | `HydrationRulesTest.goalJustReached`, `TodayViewModelTest.noVibrationWhenAlreadyMet`, `TodayViewModelTest.fastDoubleAddVibratesOnce` (dve `add(500)` naraz pri 1 500 ml, FakeHaptics = 1) | A |
+| 1.4b | V6 | `HydrationRulesTest.goalJustReached`, `TodayViewModelTest.noVibrationWhenAlreadyMet`, `TodayViewModelTest.fastDoubleAddVibratesOnce` (dve `add(500)` naraz pri 1 500 ml, FakeHaptics = 1), `TodayViewModelTest.vibratesAtCustomGoal` (cieľ 3 000 ml: pri 2 000 ml nevibruje, pri 3 000 ml raz) | A |
 | 1.4c | V5, V6 | `TodayViewModelTest.undoBelowGoalThenAddVibratesAgain` | A |
 | 2.1a | P2, P5, P7, P10, F4 | `ReminderSchedulerTest.schedulesNextSlotDelay` (9:30 dáva 30 min), `ReminderWorkerTest.postsReminderBelowGoal`, ručne skutočné doručenie | A, R |
 | 2.1b | P1, P2 | `ReminderScheduleTest.nextSlotAfter` (príklady z P2) | A |
