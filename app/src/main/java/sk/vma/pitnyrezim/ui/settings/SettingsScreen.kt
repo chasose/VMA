@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +25,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import sk.vma.pitnyrezim.BuildConfig
 import sk.vma.pitnyrezim.R
 import sk.vma.pitnyrezim.domain.Formatters
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshNotificationsWarning() }
     Column(
         modifier = Modifier.fillMaxSize().testTag("screen_settings").verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -69,6 +74,18 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
             }
             Switch(checked = state.remindersEnabled, onCheckedChange = null)
+        }
+        if (state.showNotificationsWarning) {
+            Text(
+                stringResource(R.string.settings_notifications_warning),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (BuildConfig.DEBUG) {
+            OutlinedButton(onClick = { viewModel.sendTestReminder() }) {
+                Text(stringResource(R.string.settings_send_test_reminder))
+            }
         }
     }
 }

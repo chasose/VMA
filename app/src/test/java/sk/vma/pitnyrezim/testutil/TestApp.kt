@@ -18,6 +18,10 @@ import java.time.ZoneId
 
 /** Aplikácia pre Robolectric testy: Room v pamäti, DataStore v dočasnom súbore, vlastné hodiny. */
 class TestApp : PitnyRezimApp() {
+    override fun scheduleRemindersOnStart() {
+        // štart appky nesmie naplánovať úlohu, ktorú test nečaká
+    }
+
     override fun createContainer(): AppContainer {
         WorkManagerTestInitHelper.initializeTestWorkManager(this)
         val zone = ZoneId.of("Europe/Bratislava")

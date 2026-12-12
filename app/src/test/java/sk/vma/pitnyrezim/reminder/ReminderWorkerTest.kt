@@ -152,10 +152,24 @@ class ReminderWorkerTest {
 
     @Test
     fun rerunDoesNotDuplicateChain() {
-        runWorker()
-        runWorker()
+        // bežiaca úloha, za ktorou už čaká naplánovaná ďalšia (BLOCKED), nepridá ďalšiu
+        container.reminderScheduler.scheduleNext(ExistingWorkPolicy.KEEP)
+        val first = workInfos().single()
+        container.reminderScheduler.scheduleNext(ExistingWorkPolicy.APPEND_OR_REPLACE)
+        assertEquals(WorkInfo.State.BLOCKED, workInfos().single { it.id != first.id }.state)
 
-        assertEquals(1, workInfos().count { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED })
+        WorkManagerTestInitHelper.getTestDriver(context)!!.setInitialDelayMet(first.id)
+
+        val deadline = System.currentTimeMillis() + 10_000
+        while (workInfos().first { it.id == first.id }.state != WorkInfo.State.SUCCEEDED &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(20)
+        }
+
+        val infos = workInfos()
+        assertEquals(WorkInfo.State.SUCCEEDED, infos.first { it.id == first.id }.state)
+        assertEquals(1, infos.count { !it.state.isFinished })
     }
 
     @Test

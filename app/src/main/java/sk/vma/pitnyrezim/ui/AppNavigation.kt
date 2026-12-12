@@ -95,7 +95,11 @@ fun AppNavigation() {
             composable(Destination.Settings.route) {
                 val container = (LocalContext.current.applicationContext as PitnyRezimApp).container
                 val viewModel: SettingsViewModel = viewModel(
-                    factory = viewModelFactory { initializer { SettingsViewModel(container.settingsRepository) } },
+                    factory = viewModelFactory { initializer {  SettingsViewModel(
+                            container.settingsRepository, container.drinkRepository, container.reminderScheduler,
+                            container.notifier, container.clock,
+                        )
+                    } },
                 )
                 SettingsScreen(viewModel)
             }

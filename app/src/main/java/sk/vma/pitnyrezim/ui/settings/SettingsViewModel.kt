@@ -2,6 +2,8 @@ package sk.vma.pitnyrezim.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingWorkPolicy
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -10,8 +12,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import sk.vma.pitnyrezim.data.DrinkRepository
 import sk.vma.pitnyrezim.data.SettingsRepository
+import java.time.Clock
 import sk.vma.pitnyrezim.domain.HydrationRules
+import sk.vma.pitnyrezim.reminder.ReminderNotifier
+import sk.vma.pitnyrezim.reminder.ReminderScheduler
 
 data class SettingsUiState(
     val goalMl: Int,
@@ -21,23 +27,34 @@ data class SettingsUiState(
     val showNotificationsWarning: Boolean,
 )
 
-/** V kroku 5 iba `settings`; `scheduler` a `notifier` pribudnú v kroku 7. */
-class SettingsViewModel(private val settings: SettingsRepository) : ViewModel() {
+class SettingsViewModel(
+    private val settings: SettingsRepository,
+    private val drinks: DrinkRepository,
+    private val scheduler: ReminderScheduler,
+    private val notifier: ReminderNotifier,
+    private val clock: Clock,
+) : ViewModel() {
 
-    val state: StateFlow<SettingsUiState> = combine(settings.dailyGoalMl, settings.remindersEnabled) { goal, reminders ->
-        buildState(goal, reminders)
+    private val notificationsEnabled = MutableStateFlow(notifier.areNotificationsEnabled())
+
+    val state: StateFlow<SettingsUiState> = combine(
+        settings.dailyGoalMl,
+        settings.remindersEnabled,
+        notificationsEnabled,
+    ) { goal, reminders, notifications ->
+        buildState(goal, reminders, notifications)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(),
-        buildState(HydrationRules.DEFAULT_GOAL_ML, true),
+        buildState(HydrationRules.DEFAULT_GOAL_ML, true, notificationsEnabled.value),
     )
 
-    private fun buildState(goal: Int, reminders: Boolean) = SettingsUiState(
+    private fun buildState(goal: Int, reminders: Boolean, notifications: Boolean) = SettingsUiState(
         goalMl = goal,
         canDecrease = goal > HydrationRules.MIN_GOAL_ML,
         canIncrease = goal < HydrationRules.MAX_GOAL_ML,
         remindersEnabled = reminders,
-        showNotificationsWarning = false, // P9 príde v kroku 7
+        showNotificationsWarning = reminders && !notifications, // P9
     )
 
     fun decreaseGoal() = changeGoal(-1)
@@ -58,6 +75,23 @@ class SettingsViewModel(private val settings: SettingsRepository) : ViewModel() 
     }
 
     fun setRemindersEnabled(enabled: Boolean) {
-        viewModelScope.launch { settings.setRemindersEnabled(enabled) }
+        viewModelScope.launch {
+            settings.setRemindersEnabled(enabled)
+            if (enabled) scheduler.scheduleNext(ExistingWorkPolicy.KEEP) else scheduler.cancel() // P4, P6
+        }
+    }
+
+    /** P9: volá sa pri ON_RESUME. */
+    fun refreshNotificationsWarning() {
+        notificationsEnabled.value = notifier.areNotificationsEnabled()
+    }
+
+    /** Iba v debug buildoch: ihneď zobrazí pripomienku s aktuálnymi hodnotami. */
+    fun sendTestReminder() {
+        viewModelScope.launch {
+            val total = drinks.totalFor(clock.instant().atZone(clock.zone).toLocalDate())
+            val goal = settings.dailyGoalMl.first()
+            notifier.show(total, goal)
+        }
     }
 }

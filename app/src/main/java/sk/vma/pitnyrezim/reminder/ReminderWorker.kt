@@ -1,6 +1,7 @@
 package sk.vma.pitnyrezim.reminder
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo
@@ -30,7 +31,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // pokračuje sa plánovaním ďalšieho času
+            Log.w(TAG, "Pripomienku sa nepodarilo zobraziť", e)
         }
         // P4: ďalšia sa plánuje iba vtedy, ak v reťazci nečaká iná úloha; APPEND_OR_REPLACE, aby úloha nezrušila samu seba
         val pending = WorkManager.getInstance(applicationContext)
@@ -40,5 +41,9 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             container.reminderScheduler.scheduleNext(ExistingWorkPolicy.APPEND_OR_REPLACE)
         }
         return Result.success()
+    }
+
+    private companion object {
+        const val TAG = "ReminderWorker"
     }
 }
