@@ -12,6 +12,8 @@ import kotlinx.coroutines.SupervisorJob
 import sk.vma.pitnyrezim.data.AppDatabase
 import sk.vma.pitnyrezim.data.DrinkRepository
 import sk.vma.pitnyrezim.data.SettingsRepository
+import sk.vma.pitnyrezim.haptics.Haptics
+import sk.vma.pitnyrezim.haptics.VibratorHaptics
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -20,6 +22,7 @@ class AppContainer(
     val clock: Clock,
     val database: AppDatabase,
     val dataStore: DataStore<Preferences>,
+    val haptics: Haptics,
 ) {
     val drinkRepository: DrinkRepository = DrinkRepository(database.drinkEntryDao(), clock)
     val settingsRepository: SettingsRepository = SettingsRepository(dataStore)
@@ -35,6 +38,7 @@ class AppContainer(
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     produceFile = { app.preferencesDataStoreFile("settings") },
                 ),
+                haptics = VibratorHaptics(app),
             )
         }
     }

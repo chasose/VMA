@@ -28,6 +28,6 @@ class TestApp : PitnyRezimApp() {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             produceFile = { file },
         )
-        return AppContainer(clock, database, dataStore)
+        return AppContainer(clock, database, dataStore, FakeHaptics())
     }
 }

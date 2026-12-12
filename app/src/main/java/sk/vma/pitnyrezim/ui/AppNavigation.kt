@@ -21,7 +21,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import sk.vma.pitnyrezim.PitnyRezimApp
 import sk.vma.pitnyrezim.R
+import sk.vma.pitnyrezim.ui.today.TodayScreen
+import sk.vma.pitnyrezim.ui.today.TodayViewModel
 
 private enum class Destination(
     val route: String,
@@ -64,7 +71,17 @@ fun AppNavigation() {
             startDestination = Destination.Today.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Destination.Today.route) { EmptyScreen("screen_today") }
+            composable(Destination.Today.route) {
+                val container = (LocalContext.current.applicationContext as PitnyRezimApp).container
+                val viewModel: TodayViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            TodayViewModel(container.drinkRepository, container.settingsRepository, container.haptics, container.clock)
+                        }
+                    },
+                )
+                TodayScreen(viewModel)
+            }
             composable(Destination.History.route) { EmptyScreen("screen_history") }
             composable(Destination.Settings.route) { EmptyScreen("screen_settings") }
         }
