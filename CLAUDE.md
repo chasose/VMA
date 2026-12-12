@@ -24,7 +24,7 @@ Android appka na sledovanie pitného režimu. Čo má robiť, je v [SPEC.md](SPE
 - Implementuje sa po krokoch z DESIGN.md, časť 11: `/implement DESIGN.md <číslo kroku>`. Jeden beh je jeden krok.
 - Pred každým behom musí byť pracovný strom čistý, všetko commitnuté.
 - Najprv test, potom kód: nový test sa spustí a musí zlyhať, až potom sa píše kód. Výstup tohto zlyhania patrí do reportu. Neplatí pre krok 1, kde build ešte neexistuje.
-- Na konci kroku musia prejsť `./gradlew assembleDebug` aj `./gradlew testDebugUnitTest`. Testy sa nevypínajú ani nemažú.
+- Na konci kroku musia prejsť `./gradlew assembleDebug`, `./gradlew testDebugUnitTest` aj `./gradlew lintDebug` (bez chýb). Lint stráži API novšie ako minSdk 26, ktoré testy na JVM neodhalia. Testy sa nevypínajú ani nemažú.
 - Ručnú kontrolu z DESIGN.md, časť 9.3, robí človek. Agent ju v reporte uvedie ako čakajúcu.
 
 ## Pravidlá

@@ -84,7 +84,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 - **V6** Vibrácia nastane iba pri pridaní vody, a to vtedy, keď súčet pred pridaním < cieľ a súčet po pridaní ≥ cieľ. Trvá 300 ms (`VibrationEffect.createOneShot(300, DEFAULT_AMPLITUDE)`). `TodayViewModel.add` vykonáva pridania postupne cez `Mutex` a súčet pred pridaním číta z databázy, takže ani rýchle dvojité klepnutie nezavibruje dvakrát.
 - **V7** „Vrátiť posledný“ zmaže dnešný záznam s najväčším `createdAt`, pri zhode ten s väčším `id`. Bez dnešného záznamu je tlačidlo neaktívne. Rozhoduje čas, nie poradie vloženia: po zázname 500 ml o 9:00 a zázname 250 ml s časom 8:00 (hodiny v telefóne posunuté späť) sa zmaže 500 ml z 9:00.
 - **V8** Pridať sa dá iba 250 alebo 500 ml. Iná hodnota v `DrinkRepository.add` vyhodí `IllegalArgumentException`.
-- **V9** Obrazovky Dnes a História kontrolujú dátum a časové pásmo hodín každých 60 sekúnd a hneď po návrate do popredia. Keď sa zmení dátum alebo pásmo, súčty sa prepočítajú. `currentDateFlow` vydá dátum hneď pri začatí zberu a potom pri každej zmene dátumu alebo `clock.zone`. Pri zmene pásma môže vydať rovnaký dátum znova, čo ViewModel berie ako pokyn prepočítať. ViewModely zdieľajú stav cez `SharingStarted.WhileSubscribed(5_000)` a obrazovky ho zbierajú cez `collectAsStateWithLifecycle()`. Na pozadí teda nič netiká a po návrate (aj po odomknutí telefónu po polnoci) sa dátum overí hneď.
+- **V9** Obrazovky Dnes a História kontrolujú dátum a časové pásmo hodín každých 60 sekúnd a hneď po návrate do popredia. Keď sa zmení dátum alebo pásmo, súčty sa prepočítajú. `currentDateFlow` vydá dátum hneď pri začatí zberu a potom pri každej zmene dátumu alebo `clock.zone`. Pri zmene pásma môže vydať rovnaký dátum znova, čo ViewModel berie ako pokyn prepočítať. ViewModely zdieľajú stav cez `SharingStarted.WhileSubscribed()` (bez oneskorenia) a obrazovky ho zbierajú cez `collectAsStateWithLifecycle()`. Keď appka zmizne z obrazovky (aj pri zamknutí telefónu), zber hneď skončí a na pozadí nič netiká. Po návrate sa zber spustí znova a `currentDateFlow` hneď vydá aktuálny dátum, takže po odomknutí po polnoci je súčet hneď nový. Dátum sa počíta cez `clock.instant().atZone(clock.zone).toLocalDate()` alebo `LocalDate.now(clock)`, lebo `LocalDate.ofInstant` je až od API 34.
 
 **Cieľ (C)**
 - **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml. Neplatné sú napríklad 750 (pod hranicou), 900 a 1 100 (nie sú násobkom 250) a 4 250 (nad hranicou).
@@ -376,6 +376,7 @@ Ručnú kontrolu robí človek po kroku 7. Agenti body nezaškrtávajú, v repor
 
 ### 9.4 Čo testy nedokazujú
 
+- Robolectric beží na JDK počítača, nie na starom Androide. Volanie API novšieho ako minSdk 26 (napríklad `LocalDate.ofInstant`, ktoré je až od API 34) by testy neodhalili, stráži ho lint (`NewApi`). Preto lint beží po každom kroku.
 - Robolectric overí, že notifikácia vznikla so správnym textom, ale nie to, kedy ju skutočný Android doručí. Režim šetrenia batérie ju môže posunúť (pozri SPEC, 15 minút).
 - Test overí, že sa zavolala vibrácia, nie že telefón naozaj zavibroval.
 - Testy bežia v rovnakom časovom pásme, ako má tento počítač (`Europe/Bratislava`). Kód, ktorý by omylom čítal pásmo systému namiesto pásma z hodín, by preto neodhalili. Ani prepojenie produkčných hodín v `AppContainer.create` nemá vlastný test, testy používajú hodiny z `TestApp`.
@@ -400,7 +401,7 @@ Agent po každom kroku spustí build aj všetky testy a oba musia prejsť.
 
 Každý krok je jeden beh `/implement DESIGN.md <číslo kroku>`. Pred behom musí byť všetko commitnuté. Krok robí iba svoju časť, predošlé kroky berie ako hotové a končí so zelenými testami.
 
-V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebug` aj `./gradlew testDebugUnitTest` skončia úspešne a medzi testami sú všetky testy uvedené v kroku. Kritériá v zátvorke sú tie, ktorých automatické testy z tabuľky 9.2 musí krok obsahovať. Stĺpec „Stav“ prepíše človek po úspešnom behu na „hotový“.
+V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebug`, `./gradlew testDebugUnitTest` aj `./gradlew lintDebug` skončia úspešne (lint bez chýb, varovania nevadia) a medzi testami sú všetky testy uvedené v kroku. Kritériá v zátvorke sú tie, ktorých automatické testy z tabuľky 9.2 musí krok obsahovať. Stĺpec „Stav“ prepíše človek po úspešnom behu na „hotový“.
 
 | Krok | Obsah | Hotovo, keď | Stav |
 |---|---|---|---|
