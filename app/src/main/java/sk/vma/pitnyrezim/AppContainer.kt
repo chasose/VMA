@@ -2,8 +2,10 @@ package sk.vma.pitnyrezim
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import androidx.work.WorkManager
@@ -17,6 +19,7 @@ import sk.vma.pitnyrezim.haptics.Haptics
 import sk.vma.pitnyrezim.haptics.VibratorHaptics
 import sk.vma.pitnyrezim.reminder.ReminderNotifier
 import sk.vma.pitnyrezim.reminder.ReminderScheduler
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -40,7 +43,7 @@ class AppContainer(
             return AppContainer(
                 clock = clock,
                 database = Room.databaseBuilder(app, AppDatabase::class.java, "pitny_rezim.db").build(),
-                dataStore = PreferenceDataStoreFactory.create(
+                dataStore = settingsDataStore(
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     produceFile = { app.preferencesDataStoreFile("settings") },
                 ),
@@ -49,6 +52,14 @@ class AppContainer(
                 reminderScheduler = ReminderScheduler(WorkManager.getInstance(app), clock),
             )
         }
+
+        /** Poškodený súbor nastavení sa nahradí prázdnymi nastaveniami, teda predvolenými hodnotami (4.2). */
+        fun settingsDataStore(scope: CoroutineScope, produceFile: () -> File): DataStore<Preferences> =
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                scope = scope,
+                produceFile = produceFile,
+            )
     }
 }
 

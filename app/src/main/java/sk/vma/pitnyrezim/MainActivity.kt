@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* appka funguje ďalej aj bez povolenia */ }
 
-    /** P8: na Androide 13+ pri každom spustení, ak povolenie chýba. */
+    /** P8: na Androide 13+ iba pri novom spustení (nie pri otočení), ak povolenie chýba. */
     private fun requestNotificationPermissionIfMissing() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        requestNotificationPermissionIfMissing()
+        if (savedInstanceState == null) requestNotificationPermissionIfMissing()
         setContent {
             PitnyRezimTheme {
                 AppNavigation()

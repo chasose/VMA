@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -141,6 +145,36 @@ class SettingsScreenTest {
         rule.waitUntil(10_000) {
             rule.onAllNodes(hasText("Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.")).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    private fun backgroundAndResume() {
+        @Suppress("UNCHECKED_CAST")
+        val scenario = (rule as AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>)
+            .activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun warningRefreshesOnResume() {
+        val warning = "Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť."
+        val manager = ApplicationProvider.getApplicationContext<TestApp>().getSystemService(android.app.NotificationManager::class.java)
+        shadowOf(manager).setNotificationsEnabled(true)
+        show()
+        awaitText("2 000 ml")
+        rule.onNodeWithText("Pripomienky").assertIsOn()
+        rule.onNodeWithText(warning).assertDoesNotExist()
+
+        // notifikácie sa vypnú v systéme, kým sú Nastavenia otvorené; po návrate sa upozornenie zobrazí
+        shadowOf(manager).setNotificationsEnabled(false)
+        backgroundAndResume()
+        awaitText(warning)
+
+        // po zapnutí a ďalšom návrate upozornenie zmizne
+        shadowOf(manager).setNotificationsEnabled(true)
+        backgroundAndResume()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText(warning)).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

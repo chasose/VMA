@@ -1,6 +1,5 @@
 package sk.vma.pitnyrezim.testutil
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -33,7 +32,7 @@ class TestApp : PitnyRezimApp() {
             delete()
             deleteOnExit()
         }
-        val dataStore = PreferenceDataStoreFactory.create(
+        val dataStore = AppContainer.settingsDataStore(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             produceFile = { file },
         )
