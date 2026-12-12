@@ -88,7 +88,7 @@ Pravidlá sú číslované a testy sa na ne odvolávajú. „Deň“ znamená ka
 
 **Cieľ (C)**
 - **C1** Cieľ je od 1 000 do 4 000 ml a je násobkom 250. Predvolený je 2 000 ml. Neplatné sú napríklad 750 (pod hranicou), 900 a 1 100 (nie sú násobkom 250) a 4 250 (nad hranicou).
-- **C2** Mínus a plus menia cieľ o 250 ml. Mínus je neaktívne pri 1 000 ml, plus pri 4 000 ml.
+- **C2** Mínus a plus menia cieľ o 250 ml. Mínus je neaktívne pri 1 000 ml, plus pri 4 000 ml. Každé klepnutie sa počíta: `SettingsViewModel` vykonáva zmeny cieľa postupne cez `Mutex` a novú hodnotu počíta z uloženej hodnoty, takže dve rýchle klepnutia na plus pri 2 000 ml dajú 2 500 ml.
 - **C3** `SettingsRepository.setDailyGoalMl` s neplatnou hodnotou vyhodí `IllegalArgumentException`.
 
 **História (H)**
@@ -280,7 +280,7 @@ ViewModely sa vytvárajú cez `viewModelFactory` z `AppContainer`. Po kroku 7 `P
 | História | 7 riadkov (`testTag = "history_row"`), v každom názov dňa (H3), súčet (F1) a pri splnenom cieli „Splnené“. |
 | Nastavenia | „Denný cieľ“ s hodnotou (F1) medzi ikonami mínus (popis „Znížiť cieľ“) a plus (popis „Zvýšiť cieľ“). Prepínač „Pripomienky“ s popisom „Každé 2 hodiny od 10:00 do 20:00“. Podľa P9 text „Notifikácie sú v systéme zakázané, pripomienky nebudú chodiť.“ Iba v debug builde tlačidlo „Poslať pripomienku teraz“. |
 
-Koreňový prvok každej obrazovky má `testTag` `screen_today`, `screen_history` alebo `screen_settings`, podľa nich test spozná otvorenú obrazovku. `MainActivity` volá `enableEdgeToEdge()` a okraje rieši `Scaffold`, aby boli ikony v stavovom riadku čitateľné.
+Koreňový prvok každej obrazovky má `testTag` `screen_today`, `screen_history` alebo `screen_settings`, podľa nich test spozná otvorenú obrazovku. Obsah všetkých troch obrazoviek sa dá posúvať (`verticalScroll`), aby bol celý dostupný aj na ležato a pri veľkom písme. `MainActivity` volá `enableEdgeToEdge()` a okraje rieši `Scaffold`, aby boli ikony v stavovom riadku čitateľné.
 
 Spodná lišta má položky „Dnes“, „História“, „Nastavenia“. Pevné texty sú v `res/values/strings.xml`, texty s číslami skladá `Formatters`. Názov appky je „Pitný režim“.
 
@@ -330,7 +330,7 @@ A = automatický test, R = ručná kontrola.
 | 1.1a | V2, V3, F1, F2 | `TodayScreenTest.firstLaunchShowsZero` | A |
 | 1.1b | V2, V3 | `HydrationRulesTest.percentRoundsDown` (750, 2000 dáva 37), `TodayScreenTest.showsTodayTotal` | A |
 | 1.1c | V1 | `HydrationRulesTest.dayBoundary` (23:59 včera nie, 00:00 dnes áno), `DrinkRepositoryTest.totalUsesClockZone` (záznam 12. 12. 00:00 v `Europe/Bratislava` patrí do 12. 12., záznam 11. 12. 23:59 nie) | A |
-| 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0), `TodayViewModelTest.newSubscriberSeesCurrentDate` (hodiny posunuté za polnoc bez tiknutia, nový odberateľ hneď vidí súčet 0), `TodayViewModelTest.recomputesOnZoneChange` (rovnaký dátum, iné pásmo hodín, súčet podľa nového pásma) | A |
+| 1.1d | V9 | `TodayViewModelTest.resetsAfterMidnight` (hodiny 23:59:30, posun o 60 s, súčet 0), `TodayViewModelTest.newSubscriberSeesCurrentDate` (hodiny posunuté za polnoc bez tiknutia, nový odberateľ hneď vidí súčet 0), `TodayViewModelTest.recomputesOnZoneChange` (rovnaký dátum, iné pásmo hodín, súčet podľa nového pásma), `HistoryViewModelTest.shiftsAfterMidnight` (po polnoci je nový deň „Dnes“ s 0 ml a predošlý deň je v druhom riadku) | A |
 | 1.2a | V2 | `TodayScreenTest.add250UpdatesTotal` | A |
 | 1.2b | V8 | `DrinkRepositoryTest.addStoresOneEntryWithClockTime` (+500 ml dáva jeden záznam 500 ml s časom z hodín), `DrinkRepositoryTest.addRejectsOtherAmounts` | A |
 | 1.2c | V3, V4 | `HydrationRulesTest.percentOver100AndProgressCapped`, `TodayScreenTest.progressFullOverGoal` | A |
@@ -349,11 +349,11 @@ A = automatický test, R = ručná kontrola.
 | 2.3b | P8 | Ručne na emulátore s Androidom 13+ | R |
 | 2.3c | P9 | `SettingsScreenTest.warningWhenNotificationsDisabled` | A |
 | 3.1a | C1 | `SettingsRepositoryTest.defaults` | A |
-| 3.1b | C1, C2 | `HydrationRulesTest.stepGoalClamps`, `SettingsScreenTest.goalButtonsLimits` | A |
+| 3.1b | C1, C2 | `HydrationRulesTest.stepGoalClamps`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps` (dve klepnutia na plus pri 2 000 ml, uložené 2 500 ml) | A |
 | 3.1c | C2, V6, H2 | `TodayScreenTest.goalChangeUpdatesWithoutVibration`, `HistoryScreenTest.goalChangeUpdatesSplnene` | A |
-| 4.1a | H1, H3, F3 | `HistoryBuilderTest.sevenDaysNewestFirst`, `FormattersTest.dayLabel`, `HistoryScreenTest.showsSevenRows` | A |
+| 4.1a | H1, H3, F3 | `HistoryBuilderTest.sevenDaysNewestFirst`, `FormattersTest.dayLabel`, `HistoryScreenTest.showsSevenRows` (presne 7 riadkov v poradí „Dnes“, „Včera“, ..., „Ne 6. 12.“, súčet patrí správnemu riadku aj v 7. riadku), `HistoryScreenTest.lastRowReachableInLandscape` (na ležato 780 × 360 dp sa dá posunúť na 7. riadok) | A |
 | 4.1b | H1 | `HistoryBuilderTest.emptyDayIsZero` | A |
-| 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` | A |
+| 4.1c | H2 | `HistoryBuilderTest.goalMetUsesCurrentGoal`, `HistoryScreenTest.showsSplnene` („Splnené“ je presne v riadkoch dní so splneným cieľom) | A |
 | 4.2a | D2 | `DrinkRepositoryTest.dataSurvivesReopen` (súbor DB), `SettingsRepositoryTest.valuesSurviveReopen`, ručne reštart | A, R |
 | – | V7 | `DrinkRepositoryTest.undoTieBreaksById` (dva záznamy s rovnakým časom, zmaže sa ten s väčším `id`), `DrinkRepositoryTest.undoUsesCreatedAtNotInsertOrder` (príklad z V7) | A |
 | – | C3 | `SettingsRepositoryTest.rejectsInvalidGoal` (750, 900, 1100 a 4250 vyhodia výnimku) | A |
@@ -409,7 +409,7 @@ V stĺpci „Hotovo, keď“ znamená „zelené“, že `./gradlew assembleDebu
 | 2 | Balík `domain`: `Drink`, `HydrationRules`, `Formatters`, `HistoryBuilder`, `ReminderSchedule` a testy `HydrationRulesTest`, `FormattersTest`, `HistoryBuilderTest`, `ReminderScheduleTest`. | Zelené a testy obsahujú všetky príklady z V1 až V5, `goalJustReached` z V6, C1, C2, H1 až H3, P1, P2, `shouldNotify` z P5 a F1 až F4 (doménové časti 1.1b, 1.1c, 1.2c, 1.4b, 2.1b, 3.1b, 4.1a až 4.1c). | otvorený |
 | 3 | Balík `data` (entita, DAO, databáza, oba repozitáre, prevod `DrinkEntry` na `Drink`), `android:allowBackup="false"` v manifeste (D2), `AppContainer` a `PitnyRezimApp` v rozsahu kroku 3 (časť 6), `testutil` (`MutableClock`, `TestApp`) a riadok `application=` v `robolectric.properties`. Testy `DrinkRepositoryTest`, `SettingsRepositoryTest`. | Zelené (1.1c v `DrinkRepositoryTest`, 1.2b, 1.3a, 3.1a, 4.2a a riadky V7, C3). | otvorený |
 | 4 | Obrazovka Dnes: `TodayViewModel`, `TodayScreen` (koreň s `testTag` `screen_today`), `enableEdgeToEdge()` v `MainActivity` (časť 7), `currentDateFlow`, `Haptics`, `VibratorHaptics`, `FakeHaptics`, `haptics` v `AppContainer`, povolenie `VIBRATE`. Testy `TodayViewModelTest`, `TodayScreenTest`. | Zelené (1.1a, 1.1b, 1.1d, 1.2a, 1.2c, 1.3b, 1.4a až 1.4c, 3.1c na obrazovke Dnes). | otvorený |
-| 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Testy `HistoryScreenTest`, `SettingsScreenTest.goalButtonsLimits`. | Zelené (3.1b, 3.1c v Histórii, 4.1a, 4.1c). | otvorený |
+| 5 | História a cieľ v Nastaveniach: `HistoryViewModel`, `HistoryScreen`, `SettingsViewModel` a `SettingsScreen` (korene s `testTag` `screen_history` a `screen_settings`) bez pripomienok (prepínač iba ukladá hodnotu). Posúvanie obsahu podľa časti 7 (aj na obrazovke Dnes). Testy `HistoryScreenTest`, `HistoryViewModelTest`, `SettingsScreenTest.goalButtonsLimits`, `SettingsScreenTest.fastDoubleTapAddsTwoSteps`. | Zelené (1.1d v Histórii, 3.1b, 3.1c v Histórii, 4.1a, 4.1c). | otvorený |
 | 6 | Jadro pripomienok: `ReminderNotifier`, `ReminderScheduler`, `ReminderWorker`, `notifier` a `reminderScheduler` v `AppContainer`, inicializácia WorkManagera podľa D9 (aj v `TestApp`), povolenie `POST_NOTIFICATIONS`. Testy `ReminderWorkerTest`, `ReminderSchedulerTest`. | Zelené (2.1a, 2.1c, 2.1e, 2.2a, 2.3a v ReminderWorkerTest a riadky P3, P4). | otvorený |
 | 7 | Zapojenie pripomienok: `scheduleRemindersOnStart()` v `PitnyRezimApp` a jeho prázdna verzia v `TestApp`, prepínač plánuje a ruší (P4, P6), žiadosť o povolenie (P8), upozornenie v Nastaveniach (P9), debug tlačidlo. Testy `SettingsScreenTest.switchOffCancelsWork`, `SettingsScreenTest.warningWhenNotificationsDisabled`. | Zelené (2.3a, 2.3c) a `./gradlew lintDebug` skončí bez chýb. Potom človek prejde ručnú kontrolu 9.3. | otvorený |
 
