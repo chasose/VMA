@@ -2,8 +2,6 @@ package sk.vma.pitnyrezim.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -13,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -27,6 +24,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import sk.vma.pitnyrezim.PitnyRezimApp
 import sk.vma.pitnyrezim.R
+import sk.vma.pitnyrezim.ui.history.HistoryScreen
+import sk.vma.pitnyrezim.ui.history.HistoryViewModel
+import sk.vma.pitnyrezim.ui.settings.SettingsScreen
+import sk.vma.pitnyrezim.ui.settings.SettingsViewModel
 import sk.vma.pitnyrezim.ui.today.TodayScreen
 import sk.vma.pitnyrezim.ui.today.TodayViewModel
 
@@ -82,13 +83,22 @@ fun AppNavigation() {
                 )
                 TodayScreen(viewModel)
             }
-            composable(Destination.History.route) { EmptyScreen("screen_history") }
-            composable(Destination.Settings.route) { EmptyScreen("screen_settings") }
+            composable(Destination.History.route) {
+                val container = (LocalContext.current.applicationContext as PitnyRezimApp).container
+                val viewModel: HistoryViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { HistoryViewModel(container.drinkRepository, container.settingsRepository, container.clock) }
+                    },
+                )
+                HistoryScreen(viewModel)
+            }
+            composable(Destination.Settings.route) {
+                val container = (LocalContext.current.applicationContext as PitnyRezimApp).container
+                val viewModel: SettingsViewModel = viewModel(
+                    factory = viewModelFactory { initializer { SettingsViewModel(container.settingsRepository) } },
+                )
+                SettingsScreen(viewModel)
+            }
         }
     }
-}
-
-@Composable
-private fun EmptyScreen(tag: String) {
-    Box(Modifier.fillMaxSize().testTag(tag))
 }

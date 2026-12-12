@@ -1,5 +1,7 @@
 package sk.vma.pitnyrezim.ui.today
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +30,7 @@ import sk.vma.pitnyrezim.domain.Formatters
 fun TodayScreen(viewModel: TodayViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp).testTag("screen_today"),
+        modifier = Modifier.fillMaxSize().testTag("screen_today").verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
